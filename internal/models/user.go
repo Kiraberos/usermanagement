@@ -1,0 +1,48 @@
+package models
+
+import (
+	"time"
+
+	"go.mongodb.org/mongo-driver/bson/primitive"
+)
+
+type User struct {
+	ID        primitive.ObjectID `json:"id" bson:"_id,omitempty"`
+	Email     string             `json:"email" bson:"email" validate:"required,email"`
+	Password  string             `json:"-" bson:"password"`
+	FirstName string             `json:"firstName" bson:"first_name" validate:"required"`
+	LastName  string             `json:"lastName" bson:"last_name" validate:"required"`
+	CreatedAt time.Time          `json:"createdAt" bson:"created_at"`
+	UpdatedAt time.Time          `json:"updatedAt" bson:"updated_at"`
+	DeletedAt *time.Time         `json:"deletedAt,omitempty" bson:"deleted_at,omitempty"`
+}
+
+type UserCreate struct {
+	Email     string `json:"email" validate:"required,email"`
+	Password  string `json:"password" validate:"required,min=8"`
+	FirstName string `json:"firstName" validate:"required"`
+	LastName  string `json:"lastName" validate:"required"`
+}
+
+type UserUpdate struct {
+	FirstName *string `json:"firstName,omitempty"`
+	LastName  *string `json:"lastName,omitempty"`
+}
+
+type UserPasswordUpdate struct {
+	CurrentPassword string `json:"currentPassword" validate:"required"`
+	NewPassword     string `json:"newPassword" validate:"required,min=8"`
+}
+
+type PaginatedUsers struct {
+	Users      []User `json:"users"`
+	TotalCount int64  `json:"totalCount"`
+	Page       int64  `json:"page"`
+	PageSize   int64  `json:"pageSize"`
+	TotalPages int64  `json:"totalPages"`
+}
+
+type PaginationParams struct {
+	Page     int64
+	PageSize int64
+}

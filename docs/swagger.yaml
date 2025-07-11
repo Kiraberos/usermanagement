@@ -1,0 +1,364 @@
+basePath: /api
+definitions:
+  task-4_1-user-management_internal_models.PaginatedUsers:
+    properties:
+      page:
+        type: integer
+      pageSize:
+        type: integer
+      totalCount:
+        type: integer
+      totalPages:
+        type: integer
+      users:
+        items:
+          $ref: '#/definitions/task-4_1-user-management_internal_models.User'
+        type: array
+    type: object
+  task-4_1-user-management_internal_models.User:
+    properties:
+      createdAt:
+        type: string
+      deletedAt:
+        type: string
+      email:
+        type: string
+      firstName:
+        type: string
+      id:
+        type: string
+      lastName:
+        type: string
+      updatedAt:
+        type: string
+    required:
+      - email
+      - firstName
+      - lastName
+    type: object
+  task-4_1-user-management_internal_models.UserCreate:
+    properties:
+      email:
+        type: string
+      firstName:
+        type: string
+      lastName:
+        type: string
+      password:
+        minLength: 8
+        type: string
+    required:
+      - email
+      - firstName
+      - lastName
+      - password
+    type: object
+  task-4_1-user-management_internal_models.UserPasswordUpdate:
+    properties:
+      currentPassword:
+        type: string
+      newPassword:
+        minLength: 8
+        type: string
+    required:
+      - currentPassword
+      - newPassword
+    type: object
+  task-4_1-user-management_internal_models.UserUpdate:
+    properties:
+      firstName:
+        type: string
+      lastName:
+        type: string
+    type: object
+info:
+  contact: { }
+  description: REST API for user management with MongoDB backend
+  title: User Management API
+  version: "1.0"
+paths:
+  /users:
+    get:
+      consumes:
+        - application/json
+      description: Returns a paginated list of users
+      parameters:
+        - default: 1
+          description: Page number (starting from 1)
+          in: query
+          name: page
+          type: integer
+        - default: 10
+          description: Number of items per page
+          in: query
+          maximum: 100
+          minimum: 1
+          name: pageSize
+          type: integer
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/task-4_1-user-management_internal_models.PaginatedUsers'
+        "500":
+          description: error message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List users
+      tags:
+        - users
+    post:
+      consumes:
+        - application/json
+      description: Creates a new user with the provided information
+      parameters:
+        - description: User creation data
+          in: body
+          name: user
+          required: true
+          schema:
+            $ref: '#/definitions/task-4_1-user-management_internal_models.UserCreate'
+      produces:
+        - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/task-4_1-user-management_internal_models.User'
+        "400":
+          description: error message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: error message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Create a new user
+      tags:
+        - users
+  /users/{id}:
+    delete:
+      consumes:
+        - application/json
+      description: Soft deletes a user by setting the deleted_at timestamp
+      parameters:
+        - description: User ID
+          in: path
+          name: id
+          required: true
+          type: string
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: success message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: error message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: error message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: error message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: error message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: error message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+        - BasicAuth: [ ]
+      summary: Delete user
+      tags:
+        - users
+    get:
+      consumes:
+        - application/json
+      description: Returns a single user by their ID
+      parameters:
+        - description: User ID
+          in: path
+          name: id
+          required: true
+          type: string
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/task-4_1-user-management_internal_models.User'
+        "400":
+          description: error message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: error message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: error message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get user by ID
+      tags:
+        - users
+    put:
+      consumes:
+        - application/json
+      description: Updates user information
+      parameters:
+        - description: User ID
+          in: path
+          name: id
+          required: true
+          type: string
+        - description: User update data
+          in: body
+          name: user
+          required: true
+          schema:
+            $ref: '#/definitions/task-4_1-user-management_internal_models.UserUpdate'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/task-4_1-user-management_internal_models.User'
+        "400":
+          description: error message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: error message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: error message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: error message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: error message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+        - BasicAuth: [ ]
+      summary: Update user
+      tags:
+        - users
+  /users/{id}/password:
+    put:
+      consumes:
+        - application/json
+      description: Updates user password
+      parameters:
+        - description: User ID
+          in: path
+          name: id
+          required: true
+          type: string
+        - description: Password update data
+          in: body
+          name: passwordUpdate
+          required: true
+          schema:
+            $ref: '#/definitions/task-4_1-user-management_internal_models.UserPasswordUpdate'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: success message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: error message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: error message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: error message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: error message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: error message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+        - BasicAuth: [ ]
+      summary: Update password
+      tags:
+        - users
+schemes:
+  - http
+securityDefinitions:
+  BasicAuth:
+    type: basic
+swagger: "2.0"

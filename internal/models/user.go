@@ -25,8 +25,8 @@ type UserCreate struct {
 }
 
 type UserUpdate struct {
-	FirstName *string `json:"firstName,omitempty"`
-	LastName  *string `json:"lastName,omitempty"`
+	FirstName *string `json:"firstName,omitempty" validate:"required"`
+	LastName  *string `json:"lastName,omitempty" validate:"required"`
 }
 
 type UserPasswordUpdate struct {

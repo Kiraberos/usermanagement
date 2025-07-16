@@ -13,6 +13,7 @@ import (
 	"task-4.1-user-management/internal/middleware"
 	"task-4.1-user-management/internal/models"
 	"task-4.1-user-management/internal/service"
+	"task-4.1-user-management/pkg/validator"
 )
 
 type UserService interface {
@@ -27,12 +28,14 @@ type UserService interface {
 type UserHandler struct {
 	userService UserService
 	logger      *slog.Logger
+	validator   *validator.Validator
 }
 
 func NewUserHandler(userService UserService, logger *slog.Logger) *UserHandler {
 	return &UserHandler{
 		userService: userService,
 		logger:      logger,
+		validator:   validator.New(),
 	}
 }
 
@@ -153,6 +156,12 @@ func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 		}
 	}(r.Body)
 
+	if err := h.validator.Validate(input); err != nil {
+		h.logger.ErrorContext(r.Context(), "Validation failed", "error", err)
+		h.respondWithError(w, http.StatusBadRequest, "Validation failed: "+err.Error())
+		return
+	}
+
 	user, err := h.userService.CreateUser(r.Context(), input)
 	if err != nil {
 		if errors.Is(err, service.ErrInvalidCredentials) {
@@ -211,6 +220,12 @@ func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		}
 	}(r.Body)
 
+	if err := h.validator.Validate(input); err != nil {
+		h.logger.ErrorContext(r.Context(), "Validation failed", "error", err)
+		h.respondWithError(w, http.StatusBadRequest, "Validation failed: "+err.Error())
+		return
+	}
+
 	user, err := h.userService.UpdateUser(r.Context(), id, input)
 	if err != nil {
 		if errors.Is(err, service.ErrUserNotFound) {
@@ -266,6 +281,12 @@ func (h *UserHandler) UpdatePassword(w http.ResponseWriter, r *http.Request) {
 			h.logger.ErrorContext(r.Context(), "Failed to close request body", "error", err)
 		}
 	}(r.Body)
+
+	if err := h.validator.Validate(input); err != nil {
+		h.logger.ErrorContext(r.Context(), "Validation failed", "error", err)
+		h.respondWithError(w, http.StatusBadRequest, "Validation failed: "+err.Error())
+		return
+	}
 
 	err := h.userService.UpdatePassword(r.Context(), id, input)
 	if err != nil {

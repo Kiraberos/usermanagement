@@ -103,6 +103,15 @@ const docTemplate = `{
                             }
                         }
                     },
+                    "409": {
+                        "description": "error message",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
                     "500": {
                         "description": "error message",
                         "schema": {

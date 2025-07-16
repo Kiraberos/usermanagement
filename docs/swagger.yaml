@@ -135,6 +135,12 @@ paths:
             additionalProperties:
               type: string
             type: object
+        "409":
+          description: error message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
         "500":
           description: error message
           schema:

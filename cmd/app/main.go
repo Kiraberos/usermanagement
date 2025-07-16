@@ -11,14 +11,13 @@ import (
 	loggerSetup "task-4.1-user-management/internal/logger"
 	"time"
 
-	"github.com/gorilla/mux"
-	httpSwagger "github.com/swaggo/http-swagger"
 	_ "task-4.1-user-management/docs"
 	"task-4.1-user-management/internal/api"
 	"task-4.1-user-management/internal/config"
 	"task-4.1-user-management/internal/db"
-	"task-4.1-user-management/internal/middleware"
 	"task-4.1-user-management/internal/repository"
+	"task-4.1-user-management/internal/router"
+	"task-4.1-user-management/internal/server"
 	"task-4.1-user-management/internal/service"
 )
 
@@ -58,25 +57,12 @@ func main() {
 
 	userHandler := api.NewUserHandler(userService, logger)
 
-	router := mux.NewRouter()
-	router.Use(middleware.RequestLogger(logger))
+	r := router.New(userHandler, userService, logger)
 
-	apiRouter := router.PathPrefix("/api").Subrouter()
-	userHandler.RegisterRoutes(apiRouter, middleware.BasicAuth(userService, logger))
-
-	router.PathPrefix("/swagger/").Handler(httpSwagger.WrapHandler)
-	logger.Info("Swagger UI available at /swagger/index.html")
-
-	server := &http.Server{
-		Addr:         ":" + cfg.Server.Port,
-		Handler:      router,
-		ReadTimeout:  cfg.Server.ReadTimeout,
-		WriteTimeout: cfg.Server.WriteTimeout,
-	}
+	srv := server.New(r, cfg.Server, logger)
 
 	go func() {
-		logger.Info("Server listening", "port", cfg.Server.Port)
-		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := srv.Start(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Error("Server error", "error", err)
 			os.Exit(1)
 		}
@@ -86,12 +72,10 @@ func main() {
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
 
-	logger.Info("Shutting down server...")
-
 	ctx, cancel = context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	if err := server.Shutdown(ctx); err != nil {
+	if err := srv.Shutdown(ctx); err != nil {
 		logger.Error("Server forced to shutdown", "error", err)
 		os.Exit(1)
 	}

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	_ "task-4.1-user-management/docs"
+	"task-4.1-user-management/internal/admininit"
 	"task-4.1-user-management/internal/api"
 	"task-4.1-user-management/internal/config"
 	"task-4.1-user-management/internal/db"
@@ -65,18 +66,7 @@ func main() {
 
 	r := router.New(userHandler, jwtService, logger)
 
-	adminConfig := service.AdminConfig{
-		Email:     cfg.Admin.Email,
-		Password:  cfg.Admin.Password,
-		FirstName: cfg.Admin.FirstName,
-		LastName:  cfg.Admin.LastName,
-	}
-
-	if err := userService.InitializeAdmin(ctx, adminConfig); err != nil {
-		logger.Error("Failed to initialize admin user", "error", err)
-	} else {
-		logger.Info("Admin user initialized successfully", "email", cfg.Admin.Email)
-	}
+	admininit.InitializeAdminFromConfig(ctx, cfg, userService, logger)
 
 	srv := server.New(r, cfg.Server, logger)
 

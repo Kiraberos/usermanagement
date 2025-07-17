@@ -19,6 +19,7 @@ import (
 	"task-4.1-user-management/internal/router"
 	"task-4.1-user-management/internal/server"
 	"task-4.1-user-management/internal/service"
+	"task-4.1-user-management/pkg/jwt"
 )
 
 // @title User Management API
@@ -26,7 +27,10 @@ import (
 // @description REST API for user management with MongoDB backend
 // @BasePath /api
 // @schemes http
-// @securityDefinitions.basic BasicAuth
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @description JWT token authentication. Use format: Bearer {token}
 func main() {
 	cfg, err := config.Load()
 	if err != nil {
@@ -51,13 +55,28 @@ func main() {
 	}()
 	logger.Info("Connected to MongoDB")
 
+	jwtService := jwt.New(cfg.JWT.Secret, cfg.JWT.TTL)
+
 	userRepo := repository.NewMongoUserRepository(mongodb.Database, cfg.Database.CollectionUsers)
 
-	userService := service.NewUserService(userRepo, logger)
+	userService := service.NewUserService(userRepo, logger, jwtService)
 
 	userHandler := api.NewUserHandler(userService, logger)
 
-	r := router.New(userHandler, userService, logger)
+	r := router.New(userHandler, jwtService, logger)
+
+	adminConfig := service.AdminConfig{
+		Email:     cfg.Admin.Email,
+		Password:  cfg.Admin.Password,
+		FirstName: cfg.Admin.FirstName,
+		LastName:  cfg.Admin.LastName,
+	}
+
+	if err := userService.InitializeAdmin(ctx, adminConfig); err != nil {
+		logger.Error("Failed to initialize admin user", "error", err)
+	} else {
+		logger.Info("Admin user initialized successfully", "email", cfg.Admin.Email)
+	}
 
 	srv := server.New(r, cfg.Server, logger)
 

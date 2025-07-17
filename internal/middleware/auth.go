@@ -2,75 +2,77 @@ package middleware
 
 import (
 	"context"
-	"encoding/base64"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
 	"task-4.1-user-management/internal/models"
+	"task-4.1-user-management/pkg/jwt"
 )
 
-type UserService interface {
-	AuthenticateUser(ctx context.Context, email, password string) (*models.User, error)
+type JWTService interface {
+	ValidateToken(token string) (*jwt.Claims, error)
 }
 
 type contextKey string
 
 const (
-	UserIDKey contextKey = "userID"
+	UserIDKey    contextKey = "userID"
+	UserRoleKey  contextKey = "userRole"
+	BearerPrefix            = "Bearer "
 )
 
-func BasicAuth(userService UserService, logger *slog.Logger) func(http.Handler) http.Handler {
+func JWTAuth(jwtService JWTService, logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			auth := r.Header.Get("Authorization")
-			if auth == "" {
-				w.Header().Set("WWW-Authenticate", `Basic realm="Restricted"`)
-				w.WriteHeader(http.StatusUnauthorized)
+			authHeader := r.Header.Get("Authorization")
+			if authHeader == "" {
+				tokenParam := r.URL.Query().Get("token")
+				if tokenParam != "" {
+					processToken(tokenParam, jwtService, logger, next, w, r)
+					return
+				}
+
+				http.Error(w, "Authorization header required", http.StatusUnauthorized)
 				return
 			}
 
-			const prefix = "Basic "
-			if !strings.HasPrefix(auth, prefix) {
-				w.Header().Set("WWW-Authenticate", `Basic realm="Restricted"`)
-				w.WriteHeader(http.StatusUnauthorized)
-				return
+			tokenString := authHeader
+			if strings.HasPrefix(authHeader, BearerPrefix) {
+				tokenString = authHeader[len(BearerPrefix):]
 			}
 
-			payload, err := base64.StdEncoding.DecodeString(auth[len(prefix):])
-			if err != nil {
-				logger.ErrorContext(r.Context(), "Failed to decode basic auth", "error", err)
-				w.Header().Set("WWW-Authenticate", `Basic realm="Restricted"`)
-				w.WriteHeader(http.StatusUnauthorized)
-				return
-			}
-
-			pair := strings.SplitN(string(payload), ":", 2)
-			if len(pair) != 2 {
-				logger.WarnContext(r.Context(), "Invalid basic auth format")
-				w.Header().Set("WWW-Authenticate", `Basic realm="Restricted"`)
-				w.WriteHeader(http.StatusUnauthorized)
-				return
-			}
-
-			email, password := pair[0], pair[1]
-
-			user, err := userService.AuthenticateUser(r.Context(), email, password)
-			if err != nil {
-				logger.WarnContext(r.Context(), "Authentication failed", "email", email, "error", err)
-				w.Header().Set("WWW-Authenticate", `Basic realm="Restricted"`)
-				w.WriteHeader(http.StatusUnauthorized)
-				return
-			}
-
-			ctx := context.WithValue(r.Context(), UserIDKey, user.ID.Hex())
-			next.ServeHTTP(w, r.WithContext(ctx))
+			processToken(tokenString, jwtService, logger, next, w, r)
 		})
 	}
+}
+
+func processToken(tokenString string, jwtService JWTService, logger *slog.Logger, next http.Handler, w http.ResponseWriter, r *http.Request) {
+	claims, err := jwtService.ValidateToken(tokenString)
+	if err != nil {
+		if errors.Is(err, jwt.ErrExpiredToken) {
+			http.Error(w, "Token expired", http.StatusUnauthorized)
+		} else {
+			http.Error(w, "Invalid token", http.StatusUnauthorized)
+		}
+		logger.WarnContext(r.Context(), "Token validation failed", "error", err)
+		return
+	}
+
+	ctx := context.WithValue(r.Context(), UserIDKey, claims.UserID)
+	ctx = context.WithValue(ctx, UserRoleKey, claims.Role)
+
+	next.ServeHTTP(w, r.WithContext(ctx))
 }
 
 func GetUserID(ctx context.Context) (string, bool) {
 	id, ok := ctx.Value(UserIDKey).(string)
 	return id, ok
+}
+
+func GetUserRole(ctx context.Context) (models.Role, bool) {
+	role, ok := ctx.Value(UserRoleKey).(models.Role)
+	return role, ok
 }
 
 func RequestLogger(logger *slog.Logger) func(http.Handler) http.Handler {

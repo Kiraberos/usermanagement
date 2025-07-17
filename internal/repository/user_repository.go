@@ -127,24 +127,17 @@ func (r *MongoUserRepository) Delete(ctx context.Context, id string) error {
 		return err
 	}
 
-	now := time.Now()
 	filter := bson.M{
 		"_id":        objectID,
 		"deleted_at": nil, // Only non-deleted users
 	}
-	update := bson.M{
-		"$set": bson.M{
-			"deleted_at": now,
-			"updated_at": now,
-		},
-	}
 
-	result, err := r.collection.UpdateOne(ctx, filter, update)
+	result, err := r.collection.DeleteOne(ctx, filter)
 	if err != nil {
 		return err
 	}
 
-	if result.MatchedCount == 0 {
+	if result.DeletedCount == 0 {
 		return ErrUserNotFound
 	}
 
@@ -192,4 +185,73 @@ func (r *MongoUserRepository) List(ctx context.Context, params models.Pagination
 		PageSize:   params.PageSize,
 		TotalPages: totalPages,
 	}, nil
+}
+
+func (r *MongoUserRepository) UpdateUserRole(ctx context.Context, id string, role models.Role) error {
+	objectID, err := primitive.ObjectIDFromHex(id)
+	if err != nil {
+		return err
+	}
+
+	now := time.Now()
+	filter := bson.M{
+		"_id":        objectID,
+		"deleted_at": nil, // Only non-deleted users
+	}
+	update := bson.M{
+		"$set": bson.M{
+			"role":       role,
+			"updated_at": now,
+		},
+	}
+
+	result, err := r.collection.UpdateOne(ctx, filter, update)
+	if err != nil {
+		return err
+	}
+
+	if result.MatchedCount == 0 {
+		return ErrUserNotFound
+	}
+
+	return nil
+}
+
+func (r *MongoUserRepository) UpsertAdminUser(ctx context.Context, user *models.User) error {
+	filter := bson.M{
+		"email":      user.Email,
+		"deleted_at": nil,
+	}
+
+	now := time.Now()
+	user.UpdatedAt = now
+	if user.CreatedAt.IsZero() {
+		user.CreatedAt = now
+	}
+
+	update := bson.M{
+		"$set": bson.M{
+			"email":      user.Email,
+			"password":   user.Password,
+			"first_name": user.FirstName,
+			"last_name":  user.LastName,
+			"role":       user.Role,
+			"updated_at": now,
+			"created_at": user.CreatedAt,
+		},
+	}
+
+	opts := options.Update().SetUpsert(true)
+	result, err := r.collection.UpdateOne(ctx, filter, update, opts)
+	if err != nil {
+		return err
+	}
+
+	if result.UpsertedID != nil {
+		if insertedID, ok := result.UpsertedID.(primitive.ObjectID); ok {
+			user.ID = insertedID
+		}
+	}
+
+	return nil
 }

@@ -14,6 +14,8 @@ var (
 	ErrInvalidCredentials = errors.New("invalid credentials")
 	ErrUserNotFound       = errors.New("user not found")
 	ErrUserAlreadyExists  = errors.New("user already exists")
+	ErrInsufficientRights = errors.New("insufficient rights to perform this operation")
+	ErrSameRole           = errors.New("user already has this role")
 )
 
 type UserRepository interface {
@@ -23,18 +25,99 @@ type UserRepository interface {
 	Update(ctx context.Context, id string, user *models.User) error
 	Delete(ctx context.Context, id string) error
 	List(ctx context.Context, params models.PaginationParams) (*models.PaginatedUsers, error)
+	UpdateUserRole(ctx context.Context, id string, role models.Role) error
+	UpsertAdminUser(ctx context.Context, user *models.User) error
+}
+
+type JWTService interface {
+	GenerateToken(userID, email string, role models.Role) (string, error)
 }
 
 type UserService struct {
-	repo   UserRepository
-	logger *slog.Logger
+	repo       UserRepository
+	logger     *slog.Logger
+	jwtService JWTService
 }
 
-func NewUserService(repo UserRepository, logger *slog.Logger) *UserService {
+func NewUserService(repo UserRepository, logger *slog.Logger, jwtService JWTService) *UserService {
 	return &UserService{
-		repo:   repo,
-		logger: logger,
+		repo:       repo,
+		logger:     logger,
+		jwtService: jwtService,
 	}
+}
+
+type AdminConfig struct {
+	Email     string
+	Password  string
+	FirstName string
+	LastName  string
+}
+
+func (s *UserService) InitializeAdmin(ctx context.Context, adminConfig AdminConfig) error {
+	hashedPassword, err := hasher.HashPassword(adminConfig.Password)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "Failed to hash admin password", "error", err)
+		return err
+	}
+
+	admin := &models.User{
+		Email:     adminConfig.Email,
+		Password:  hashedPassword,
+		FirstName: adminConfig.FirstName,
+		LastName:  adminConfig.LastName,
+		Role:      models.RoleAdmin,
+	}
+
+	if err := s.repo.UpsertAdminUser(ctx, admin); err != nil {
+		s.logger.ErrorContext(ctx, "Failed to upsert admin user", "error", err, "email", admin.Email)
+		return err
+	}
+
+	s.logger.InfoContext(ctx, "Admin user created/updated successfully", "email", admin.Email)
+	return nil
+}
+
+func (s *UserService) Login(ctx context.Context, email, password string) (string, error) {
+	user, err := s.AuthenticateUser(ctx, email, password)
+	if err != nil {
+		return "", err
+	}
+
+	token, err := s.jwtService.GenerateToken(user.ID.Hex(), user.Email, user.Role)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "Failed to generate JWT token", "error", err, "userId", user.ID.Hex())
+		return "", err
+	}
+
+	return token, nil
+}
+
+func (s *UserService) UpdateUserRole(ctx context.Context, id string, role models.Role, actorRole models.Role) error {
+	if actorRole != models.RoleAdmin {
+		return ErrInsufficientRights
+	}
+
+	user, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		if errors.Is(err, repository.ErrUserNotFound) {
+			return ErrUserNotFound
+		}
+		s.logger.ErrorContext(ctx, "Failed to get user for role update", "error", err, "userId", id)
+		return err
+	}
+
+	if user.Role == role {
+		return ErrSameRole
+	}
+
+	if err := s.repo.UpdateUserRole(ctx, id, role); err != nil {
+		s.logger.ErrorContext(ctx, "Failed to update user role", "error", err, "userId", id)
+		return err
+	}
+
+	s.logger.InfoContext(ctx, "User role updated", "userId", id, "oldRole", user.Role, "newRole", role)
+	return nil
 }
 
 func (s *UserService) CreateUser(ctx context.Context, input models.UserCreate) (*models.User, error) {
@@ -49,10 +132,11 @@ func (s *UserService) CreateUser(ctx context.Context, input models.UserCreate) (
 		Password:  hashedPassword,
 		FirstName: input.FirstName,
 		LastName:  input.LastName,
+		Role:      models.RoleUser,
 	}
 
 	if err := s.repo.Create(ctx, user); err != nil {
-		if errors.Is(err, ErrUserAlreadyExists) {
+		if errors.Is(err, repository.ErrEmailAlreadyExists) {
 			return nil, ErrUserAlreadyExists
 		}
 		s.logger.ErrorContext(ctx, "Failed to create user", "error", err, "email", input.Email)
@@ -101,7 +185,28 @@ func (s *UserService) UpdateUser(ctx context.Context, id string, input models.Us
 	return user, nil
 }
 
-func (s *UserService) DeleteUser(ctx context.Context, id string) error {
+func (s *UserService) DeleteUser(ctx context.Context, id string, actorID string, actorRole models.Role) error {
+	if actorRole != models.RoleAdmin {
+		if actorRole == models.RoleUser && id != actorID {
+			return ErrInsufficientRights
+		}
+
+		if actorRole == models.RoleModerator {
+			user, err := s.repo.GetByID(ctx, id)
+			if err != nil {
+				if errors.Is(err, repository.ErrUserNotFound) {
+					return ErrUserNotFound
+				}
+				s.logger.ErrorContext(ctx, "Failed to get user for deletion check", "error", err, "userId", id)
+				return err
+			}
+
+			if user.Role != models.RoleUser {
+				return ErrInsufficientRights
+			}
+		}
+	}
+
 	if err := s.repo.Delete(ctx, id); err != nil {
 		if errors.Is(err, repository.ErrUserNotFound) {
 			return ErrUserNotFound
@@ -110,30 +215,8 @@ func (s *UserService) DeleteUser(ctx context.Context, id string) error {
 		return err
 	}
 
-	s.logger.InfoContext(ctx, "User deleted", "userId", id)
+	s.logger.InfoContext(ctx, "User deleted", "userId", id, "by", actorID, "actorRole", actorRole)
 	return nil
-}
-
-func (s *UserService) ListUsers(ctx context.Context, page, pageSize int64) (*models.PaginatedUsers, error) {
-	if page <= 0 {
-		page = 1
-	}
-	if pageSize <= 0 {
-		pageSize = 10
-	}
-
-	params := models.PaginationParams{
-		Page:     page,
-		PageSize: pageSize,
-	}
-
-	result, err := s.repo.List(ctx, params)
-	if err != nil {
-		s.logger.ErrorContext(ctx, "Failed to list users", "error", err, "page", page, "pageSize", pageSize)
-		return nil, err
-	}
-
-	return result, nil
 }
 
 func (s *UserService) UpdatePassword(ctx context.Context, id string, input models.UserPasswordUpdate) error {
@@ -181,4 +264,26 @@ func (s *UserService) AuthenticateUser(ctx context.Context, email, password stri
 	}
 
 	return user, nil
+}
+
+func (s *UserService) ListUsers(ctx context.Context, page, pageSize int64) (*models.PaginatedUsers, error) {
+	if page <= 0 {
+		page = 1
+	}
+	if pageSize <= 0 {
+		pageSize = 10
+	}
+
+	params := models.PaginationParams{
+		Page:     page,
+		PageSize: pageSize,
+	}
+
+	result, err := s.repo.List(ctx, params)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "Failed to list users", "error", err, "page", page, "pageSize", pageSize)
+		return nil, err
+	}
+
+	return result, nil
 }

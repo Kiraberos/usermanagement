@@ -12,6 +12,8 @@ type Config struct {
 	Server   ServerConfig
 	Database DatabaseConfig
 	Logger   logger.Config
+	JWT      JWTConfig
+	Admin    AdminConfig
 }
 
 type ServerConfig struct {
@@ -26,6 +28,18 @@ type DatabaseConfig struct {
 	CollectionUsers string `env:"MONGO_COLLECTION_USERS" default:"users"`
 }
 
+type JWTConfig struct {
+	Secret string        `env:"JWT_SECRET" default:"your-256-bit-secret"`
+	TTL    time.Duration `env:"JWT_TTL" default:"24h"`
+}
+
+type AdminConfig struct {
+	Email     string `env:"ADMIN_EMAIL" default:"admin@example.com"`
+	Password  string `env:"ADMIN_PASSWORD" default:"admin123456"`
+	FirstName string `env:"ADMIN_FIRST_NAME" default:"Admin"`
+	LastName  string `env:"ADMIN_LAST_NAME" default:"User"`
+}
+
 func Load() (*Config, error) {
 	_ = godotenv.Load()
 
@@ -36,6 +50,14 @@ func Load() (*Config, error) {
 	}
 
 	if err := env.Parse(&cfg.Database); err != nil {
+		return nil, err
+	}
+
+	if err := env.Parse(&cfg.JWT); err != nil {
+		return nil, err
+	}
+
+	if err := env.Parse(&cfg.Admin); err != nil {
 		return nil, err
 	}
 

@@ -11,6 +11,16 @@ type MockUserRepository struct {
 	mock.Mock
 }
 
+func (m *MockUserRepository) UpdateUserRole(ctx context.Context, id string, role models.Role) error {
+	args := m.Called(ctx, id, role)
+	return args.Error(0)
+}
+
+func (m *MockUserRepository) UpsertAdminUser(ctx context.Context, user *models.User) error {
+	args := m.Called(ctx, user)
+	return args.Error(0)
+}
+
 func (m *MockUserRepository) Create(ctx context.Context, user *models.User) error {
 	args := m.Called(ctx, user)
 	return args.Error(0)

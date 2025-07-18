@@ -55,6 +55,10 @@ type AdminConfig struct {
 }
 
 func (s *UserService) InitializeAdmin(ctx context.Context, adminConfig AdminConfig) error {
+	if len(adminConfig.Password) > 72 {
+		return errors.New("password length exceeds maximum allowed length of 72 bytes")
+	}
+
 	hashedPassword, err := hasher.HashPassword(adminConfig.Password)
 	if err != nil {
 		s.logger.ErrorContext(ctx, "Failed to hash admin password", "error", err)
@@ -79,6 +83,10 @@ func (s *UserService) InitializeAdmin(ctx context.Context, adminConfig AdminConf
 }
 
 func (s *UserService) Login(ctx context.Context, email, password string) (string, error) {
+	if email == "" || password == "" {
+		return "", ErrInvalidCredentials
+	}
+
 	user, err := s.AuthenticateUser(ctx, email, password)
 	if err != nil {
 		return "", err
@@ -250,6 +258,10 @@ func (s *UserService) UpdatePassword(ctx context.Context, id string, input model
 }
 
 func (s *UserService) AuthenticateUser(ctx context.Context, email, password string) (*models.User, error) {
+	if email == "" || password == "" {
+		return nil, ErrInvalidCredentials
+	}
+
 	user, err := s.repo.GetByEmail(ctx, email)
 	if err != nil {
 		if errors.Is(err, repository.ErrUserNotFound) {

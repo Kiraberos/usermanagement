@@ -12,7 +12,7 @@ import (
 	"time"
 
 	_ "task-4.1-user-management/docs"
-	"task-4.1-user-management/internal/admininit"
+	"task-4.1-user-management/internal/admin"
 	"task-4.1-user-management/internal/api"
 	"task-4.1-user-management/internal/config"
 	"task-4.1-user-management/internal/db"
@@ -66,7 +66,7 @@ func main() {
 
 	r := router.New(userHandler, jwtService, logger)
 
-	admininit.InitializeAdminFromConfig(ctx, cfg, userService, logger)
+	admin.InitializeAdminFromConfig(ctx, cfg, userService, logger)
 
 	srv := server.New(r, cfg.Server, logger)
 

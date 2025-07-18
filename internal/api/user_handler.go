@@ -261,6 +261,10 @@ func (h *UserHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	id := vars["id"]
+	if id == "" {
+		h.respondWithError(w, http.StatusBadRequest, "Missing user ID")
+		return
+	}
 
 	user, err := h.userService.GetUserByID(r.Context(), id)
 	if err != nil {

@@ -1,4 +1,4 @@
-package admininit
+package admin
 
 import (
 	"context"

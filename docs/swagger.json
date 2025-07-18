@@ -11,67 +11,67 @@
     },
     "basePath": "/api",
     "paths": {
-      "/login": {
-        "post": {
-          "description": "Authenticates a user and returns a JWT token",
-          "consumes": [
-            "application/json"
-          ],
-          "produces": [
-            "application/json"
-          ],
-          "tags": [
-            "auth"
-          ],
-          "summary": "Login user",
-          "parameters": [
-            {
-              "description": "Login credentials",
-              "name": "credentials",
-              "in": "body",
-              "required": true,
-              "schema": {
-                "$ref": "#/definitions/task-4_1-user-management_internal_models.LoginRequest"
-              }
+        "/login": {
+            "post": {
+                "description": "Authenticates a user and returns a JWT token",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Login user",
+                "parameters": [
+                    {
+                        "description": "Login credentials",
+                        "name": "credentials",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/task-4_1-user-management_internal_models.LoginRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/task-4_1-user-management_internal_models.LoginResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Invalid credentials",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Server error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
             }
-          ],
-          "responses": {
-            "200": {
-              "description": "OK",
-              "schema": {
-                "$ref": "#/definitions/task-4_1-user-management_internal_models.LoginResponse"
-              }
-            },
-            "400": {
-              "description": "Bad request",
-              "schema": {
-                "type": "object",
-                "additionalProperties": {
-                  "type": "string"
-                }
-              }
-            },
-            "401": {
-              "description": "Invalid credentials",
-              "schema": {
-                "type": "object",
-                "additionalProperties": {
-                  "type": "string"
-                }
-              }
-            },
-            "500": {
-              "description": "Server error",
-              "schema": {
-                "type": "object",
-                "additionalProperties": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      },
+        },
         "/users": {
             "get": {
                 "description": "Returns a paginated list of users",
@@ -122,7 +122,7 @@
                 }
             },
             "post": {
-              "description": "Creates a new user",
+                "description": "Creates a new user",
                 "consumes": [
                     "application/json"
                 ],
@@ -132,10 +132,10 @@
                 "tags": [
                     "users"
                 ],
-              "summary": "Create user",
+                "summary": "Create user",
                 "parameters": [
                     {
-                      "description": "User data",
+                        "description": "User data",
                         "name": "user",
                         "in": "body",
                         "required": true,
@@ -152,7 +152,7 @@
                         }
                     },
                     "400": {
-                      "description": "Bad request",
+                        "description": "Bad request",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -161,7 +161,7 @@
                         }
                     },
                     "409": {
-                      "description": "Email already exists",
+                        "description": "Email already exists",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -170,7 +170,7 @@
                         }
                     },
                     "500": {
-                      "description": "Server error",
+                        "description": "Server error",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -183,7 +183,7 @@
         },
         "/users/{id}": {
             "get": {
-              "description": "Returns a single user by ID",
+                "description": "Returns a single user by ID",
                 "consumes": [
                     "application/json"
                 ],
@@ -211,7 +211,7 @@
                         }
                     },
                     "404": {
-                      "description": "User not found",
+                        "description": "User not found",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -220,7 +220,7 @@
                         }
                     },
                     "500": {
-                      "description": "Server error",
+                        "description": "Server error",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -233,10 +233,10 @@
             "put": {
                 "security": [
                     {
-                      "BearerAuth": []
+                        "BearerAuth": []
                     }
                 ],
-              "description": "Updates a user",
+                "description": "Updates a user",
                 "consumes": [
                     "application/json"
                 ],
@@ -256,7 +256,7 @@
                         "required": true
                     },
                     {
-                      "description": "User data",
+                        "description": "User data",
                         "name": "user",
                         "in": "body",
                         "required": true,
@@ -273,7 +273,7 @@
                         }
                     },
                     "400": {
-                      "description": "Bad request",
+                        "description": "Bad request",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -282,7 +282,7 @@
                         }
                     },
                     "401": {
-                      "description": "Unauthorized",
+                        "description": "Unauthorized",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -291,7 +291,7 @@
                         }
                     },
                     "404": {
-                      "description": "User not found",
+                        "description": "User not found",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -300,7 +300,7 @@
                         }
                     },
                     "500": {
-                      "description": "Server error",
+                        "description": "Server error",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -313,10 +313,10 @@
             "delete": {
                 "security": [
                     {
-                      "BearerAuth": []
+                        "BearerAuth": []
                     }
                 ],
-              "description": "Deletes a user",
+                "description": "Deletes a user",
                 "consumes": [
                     "application/json"
                 ],
@@ -338,7 +338,7 @@
                 ],
                 "responses": {
                     "200": {
-                      "description": "User deleted successfully",
+                        "description": "User deleted successfully",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -347,7 +347,7 @@
                         }
                     },
                     "401": {
-                      "description": "Unauthorized",
+                        "description": "Unauthorized",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -356,7 +356,7 @@
                         }
                     },
                     "403": {
-                      "description": "Forbidden",
+                        "description": "Forbidden",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -365,7 +365,7 @@
                         }
                     },
                     "404": {
-                      "description": "User not found",
+                        "description": "User not found",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -374,7 +374,7 @@
                         }
                     },
                     "500": {
-                      "description": "Server error",
+                        "description": "Server error",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -389,10 +389,10 @@
             "put": {
                 "security": [
                     {
-                      "BearerAuth": []
+                        "BearerAuth": []
                     }
                 ],
-              "description": "Updates a user's password",
+                "description": "Updates a user's password",
                 "consumes": [
                     "application/json"
                 ],
@@ -412,8 +412,8 @@
                         "required": true
                     },
                     {
-                      "description": "Password data",
-                      "name": "password",
+                        "description": "Password data",
+                        "name": "password",
                         "in": "body",
                         "required": true,
                         "schema": {
@@ -423,7 +423,7 @@
                 ],
                 "responses": {
                     "200": {
-                      "description": "Password updated successfully",
+                        "description": "Password updated successfully",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -432,7 +432,7 @@
                         }
                     },
                     "400": {
-                      "description": "Bad request",
+                        "description": "Bad request",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -441,101 +441,7 @@
                         }
                     },
                     "401": {
-                      "description": "Unauthorized",
-                      "schema": {
-                        "type": "object",
-                        "additionalProperties": {
-                          "type": "string"
-                        }
-                      }
-                    },
-                  "404": {
-                    "description": "User not found",
-                    "schema": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "string"
-                      }
-                    }
-                  },
-                  "500": {
-                    "description": "Server error",
-                    "schema": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "string"
-                      }
-                    }
-                  }
-                }
-            }
-        },
-      "/users/{id}/role": {
-        "patch": {
-          "security": [
-            {
-              "BearerAuth": []
-            }
-          ],
-          "description": "Updates a user's role (admin-only)",
-          "consumes": [
-            "application/json"
-          ],
-          "produces": [
-            "application/json"
-          ],
-          "tags": [
-            "users"
-          ],
-          "summary": "Update user role",
-          "parameters": [
-            {
-              "type": "string",
-              "description": "User ID",
-              "name": "id",
-              "in": "path",
-              "required": true
-            },
-            {
-              "description": "New role",
-              "name": "role",
-              "in": "body",
-              "required": true,
-              "schema": {
-                "$ref": "#/definitions/task-4_1-user-management_internal_models.UserRoleUpdate"
-              }
-            }
-          ],
-          "responses": {
-            "200": {
-              "description": "Role updated successfully",
-              "schema": {
-                "type": "object",
-                "additionalProperties": {
-                  "type": "string"
-                }
-              }
-            },
-            "400": {
-              "description": "Bad request",
-              "schema": {
-                "type": "object",
-                "additionalProperties": {
-                  "type": "string"
-                }
-              }
-            },
-            "401": {
-              "description": "Unauthorized",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "403": {
-                      "description": "Forbidden",
+                        "description": "Unauthorized",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -544,7 +450,7 @@
                         }
                     },
                     "404": {
-                      "description": "User not found",
+                        "description": "User not found",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -553,7 +459,101 @@
                         }
                     },
                     "500": {
-                      "description": "Server error",
+                        "description": "Server error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/users/{id}/role": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Updates a user's role (admin-only)",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "Update user role",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "New role",
+                        "name": "role",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/task-4_1-user-management_internal_models.UserRoleUpdate"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Role updated successfully",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "User not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Server error",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -566,29 +566,29 @@
         }
     },
     "definitions": {
-      "task-4_1-user-management_internal_models.LoginRequest": {
-        "type": "object",
-        "required": [
-          "email",
-          "password"
-        ],
-        "properties": {
-          "email": {
-            "type": "string"
-          },
-          "password": {
-            "type": "string"
-          }
-        }
-      },
-      "task-4_1-user-management_internal_models.LoginResponse": {
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": "string"
-          }
-        }
-      },
+        "task-4_1-user-management_internal_models.LoginRequest": {
+            "type": "object",
+            "required": [
+                "email",
+                "password"
+            ],
+            "properties": {
+                "email": {
+                    "type": "string"
+                },
+                "password": {
+                    "type": "string"
+                }
+            }
+        },
+        "task-4_1-user-management_internal_models.LoginResponse": {
+            "type": "object",
+            "properties": {
+                "token": {
+                    "type": "string"
+                }
+            }
+        },
         "task-4_1-user-management_internal_models.PaginatedUsers": {
             "type": "object",
             "properties": {
@@ -612,26 +612,26 @@
                 }
             }
         },
-      "task-4_1-user-management_internal_models.Role": {
-        "type": "string",
-        "enum": [
-          "user",
-          "moderator",
-          "admin"
-        ],
-        "x-enum-varnames": [
-          "RoleUser",
-          "RoleModerator",
-          "RoleAdmin"
-        ]
-      },
+        "task-4_1-user-management_internal_models.Role": {
+            "type": "string",
+            "enum": [
+                "user",
+                "moderator",
+                "admin"
+            ],
+            "x-enum-varnames": [
+                "RoleUser",
+                "RoleModerator",
+                "RoleAdmin"
+            ]
+        },
         "task-4_1-user-management_internal_models.User": {
             "type": "object",
             "required": [
                 "email",
                 "firstName",
-              "lastName",
-              "role"
+                "lastName",
+                "role"
             ],
             "properties": {
                 "createdAt": {
@@ -652,18 +652,18 @@
                 "lastName": {
                     "type": "string"
                 },
-              "role": {
-                "enum": [
-                  "user",
-                  "moderator",
-                  "admin"
-                ],
-                "allOf": [
-                  {
-                    "$ref": "#/definitions/task-4_1-user-management_internal_models.Role"
-                  }
-                ]
-              },
+                "role": {
+                    "enum": [
+                        "user",
+                        "moderator",
+                        "admin"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/task-4_1-user-management_internal_models.Role"
+                        }
+                    ]
+                },
                 "updatedAt": {
                     "type": "string"
                 }
@@ -709,32 +709,32 @@
                 }
             }
         },
-      "task-4_1-user-management_internal_models.UserRoleUpdate": {
-        "type": "object",
-        "required": [
-          "role"
-        ],
-        "properties": {
-          "role": {
-            "enum": [
-              "user",
-              "moderator",
-              "admin"
+        "task-4_1-user-management_internal_models.UserRoleUpdate": {
+            "type": "object",
+            "required": [
+                "role"
             ],
-            "allOf": [
-              {
-                "$ref": "#/definitions/task-4_1-user-management_internal_models.Role"
-              }
-            ]
-          }
-        }
-      },
+            "properties": {
+                "role": {
+                    "enum": [
+                        "user",
+                        "moderator",
+                        "admin"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/task-4_1-user-management_internal_models.Role"
+                        }
+                    ]
+                }
+            }
+        },
         "task-4_1-user-management_internal_models.UserUpdate": {
             "type": "object",
-          "required": [
-            "firstName",
-            "lastName"
-          ],
+            "required": [
+                "firstName",
+                "lastName"
+            ],
             "properties": {
                 "firstName": {
                     "type": "string"
@@ -746,11 +746,11 @@
         }
     },
     "securityDefinitions": {
-      "BearerAuth": {
-        "description": "JWT token authentication. Use format: Bearer {token}",
-        "type": "apiKey",
-        "name": "Authorization",
-        "in": "header"
+        "BearerAuth": {
+            "description": "JWT token authentication. Use format: Bearer {token}",
+            "type": "apiKey",
+            "name": "Authorization",
+            "in": "header"
         }
     }
 }

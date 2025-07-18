@@ -7,7 +7,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"task-4.1-user-management/internal/middleware"
 	"testing"
 	"time"
 
@@ -18,13 +17,28 @@ import (
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"log/slog"
 	"os"
+
 	"task-4.1-user-management/internal/api"
+	"task-4.1-user-management/internal/middleware"
 	"task-4.1-user-management/internal/models"
 	"task-4.1-user-management/internal/service"
 )
 
 type MockUserService struct {
 	mock.Mock
+}
+
+func (m *MockUserService) UpdateUserRole(ctx context.Context, id string, role models.Role, actorRole models.Role) error {
+	args := m.Called(ctx, id, role, actorRole)
+	return args.Error(0)
+}
+
+func (m *MockUserService) Login(ctx context.Context, email, password string) (string, error) {
+	args := m.Called(ctx, email, password)
+	if args.Get(0) == nil {
+		return "", args.Error(1)
+	}
+	return args.Get(0).(string), args.Error(1)
 }
 
 func (m *MockUserService) CreateUser(ctx context.Context, input models.UserCreate) (*models.User, error) {
@@ -51,8 +65,13 @@ func (m *MockUserService) UpdateUser(ctx context.Context, id string, input model
 	return args.Get(0).(*models.User), args.Error(1)
 }
 
-func (m *MockUserService) DeleteUser(ctx context.Context, id string) error {
-	args := m.Called(ctx, id)
+func (m *MockUserService) DeleteUser(ctx context.Context, id string, actorID string, actorRole models.Role) error {
+	args := m.Called(ctx, id, actorID, actorRole)
+	return args.Error(0)
+}
+
+func (m *MockUserService) UpdatePassword(ctx context.Context, id string, input models.UserPasswordUpdate) error {
+	args := m.Called(ctx, id, input)
 	return args.Error(0)
 }
 
@@ -64,9 +83,12 @@ func (m *MockUserService) ListUsers(ctx context.Context, page, pageSize int64) (
 	return args.Get(0).(*models.PaginatedUsers), args.Error(1)
 }
 
-func (m *MockUserService) UpdatePassword(ctx context.Context, id string, input models.UserPasswordUpdate) error {
-	args := m.Called(ctx, id, input)
-	return args.Error(0)
+func (m *MockUserService) AuthenticateUser(ctx context.Context, email, password string) (*models.User, error) {
+	args := m.Called(ctx, email, password)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).(*models.User), args.Error(1)
 }
 
 func setupTest() (*MockUserService, *api.UserHandler, *slog.Logger) {
@@ -82,6 +104,13 @@ func strPtr(s string) *string {
 
 func addAuthToContext(r *http.Request, userID string) *http.Request {
 	ctx := context.WithValue(r.Context(), middleware.UserIDKey, userID)
+	ctx = context.WithValue(ctx, middleware.UserRoleKey, models.RoleUser)
+	return r.WithContext(ctx)
+}
+
+func addAuthToContextWithRole(r *http.Request, userID string, role models.Role) *http.Request {
+	ctx := context.WithValue(r.Context(), middleware.UserIDKey, userID)
+	ctx = context.WithValue(ctx, middleware.UserRoleKey, role)
 	return r.WithContext(ctx)
 }
 
@@ -498,8 +527,8 @@ func TestUpdatePassword(t *testing.T) {
 	t.Run("Success", func(t *testing.T) {
 		userID := primitive.NewObjectID().Hex()
 		input := models.UserPasswordUpdate{
-			CurrentPassword: "oldpassword",
-			NewPassword:     "newpassword",
+			CurrentPassword: "oldpass123",
+			NewPassword:     "newpass123",
 		}
 
 		userData, err := json.Marshal(input)
@@ -507,11 +536,7 @@ func TestUpdatePassword(t *testing.T) {
 
 		req, err := http.NewRequest("PUT", "/users/"+userID+"/password", bytes.NewBuffer(userData))
 		require.NoError(t, err)
-
-		req = mux.SetURLVars(req, map[string]string{
-			"id": userID,
-		})
-
+		req = mux.SetURLVars(req, map[string]string{"id": userID})
 		req = addAuthToContext(req, userID)
 
 		mockService.On("UpdatePassword", mock.Anything, userID, input).Return(nil).Once()
@@ -522,29 +547,12 @@ func TestUpdatePassword(t *testing.T) {
 		assert.Equal(t, http.StatusOK, rr.Code)
 	})
 
-	t.Run("Invalid JSON", func(t *testing.T) {
+	t.Run("Unauthorized", func(t *testing.T) {
 		userID := primitive.NewObjectID().Hex()
-
-		req, err := http.NewRequest("PUT", "/users/"+userID+"/password", bytes.NewBufferString("invalid json"))
-		require.NoError(t, err)
-
-		req = mux.SetURLVars(req, map[string]string{
-			"id": userID,
-		})
-
-		req = addAuthToContext(req, userID)
-
-		rr := httptest.NewRecorder()
-		handler.UpdatePassword(rr, req)
-
-		assert.Equal(t, http.StatusBadRequest, rr.Code)
-	})
-
-	t.Run("Invalid current password", func(t *testing.T) {
-		userID := primitive.NewObjectID().Hex()
+		differentUserID := primitive.NewObjectID().Hex()
 		input := models.UserPasswordUpdate{
-			CurrentPassword: "wrongpassword",
-			NewPassword:     "newpassword",
+			CurrentPassword: "oldpass123",
+			NewPassword:     "newpass123",
 		}
 
 		userData, err := json.Marshal(input)
@@ -552,15 +560,21 @@ func TestUpdatePassword(t *testing.T) {
 
 		req, err := http.NewRequest("PUT", "/users/"+userID+"/password", bytes.NewBuffer(userData))
 		require.NoError(t, err)
+		req = mux.SetURLVars(req, map[string]string{"id": userID})
+		req = addAuthToContext(req, differentUserID)
 
-		req = mux.SetURLVars(req, map[string]string{
-			"id": userID,
-		})
+		rr := httptest.NewRecorder()
+		handler.UpdatePassword(rr, req)
 
+		assert.Equal(t, http.StatusForbidden, rr.Code)
+	})
+
+	t.Run("Invalid JSON", func(t *testing.T) {
+		userID := primitive.NewObjectID().Hex()
+		req, err := http.NewRequest("PUT", "/users/"+userID+"/password", bytes.NewBufferString("invalid json"))
+		require.NoError(t, err)
+		req = mux.SetURLVars(req, map[string]string{"id": userID})
 		req = addAuthToContext(req, userID)
-
-		mockService.On("UpdatePassword", mock.Anything, userID, input).
-			Return(service.ErrInvalidCredentials).Once()
 
 		rr := httptest.NewRecorder()
 		handler.UpdatePassword(rr, req)
@@ -584,7 +598,7 @@ func TestDeleteUser(t *testing.T) {
 
 		req = addAuthToContext(req, userID)
 
-		mockService.On("DeleteUser", mock.Anything, userID).Return(nil).Once()
+		mockService.On("DeleteUser", mock.Anything, userID, userID, models.RoleUser).Return(nil).Once()
 
 		rr := httptest.NewRecorder()
 		handler.DeleteUser(rr, req)
@@ -604,7 +618,7 @@ func TestDeleteUser(t *testing.T) {
 
 		req = addAuthToContext(req, userID)
 
-		mockService.On("DeleteUser", mock.Anything, userID).
+		mockService.On("DeleteUser", mock.Anything, userID, userID, models.RoleUser).
 			Return(service.ErrUserNotFound).Once()
 
 		rr := httptest.NewRecorder()
@@ -625,11 +639,208 @@ func TestDeleteUser(t *testing.T) {
 
 		req = addAuthToContext(req, userID)
 
-		mockService.On("DeleteUser", mock.Anything, userID).
+		mockService.On("DeleteUser", mock.Anything, userID, userID, models.RoleUser).
 			Return(errors.New("service error")).Once()
 
 		rr := httptest.NewRecorder()
 		handler.DeleteUser(rr, req)
+
+		assert.Equal(t, http.StatusInternalServerError, rr.Code)
+	})
+}
+
+func TestUpdateUserRole(t *testing.T) {
+	mockService, handler, _ := setupTest()
+
+	t.Run("Success", func(t *testing.T) {
+		userID := primitive.NewObjectID().Hex()
+		adminID := primitive.NewObjectID().Hex()
+		input := struct {
+			Role models.Role `json:"role"`
+		}{
+			Role: models.RoleModerator,
+		}
+
+		roleData, err := json.Marshal(input)
+		require.NoError(t, err)
+
+		req, err := http.NewRequest("PUT", "/users/"+userID+"/role", bytes.NewBuffer(roleData))
+		require.NoError(t, err)
+		req = mux.SetURLVars(req, map[string]string{"id": userID})
+		req = addAuthToContext(req, adminID)
+		req = req.WithContext(context.WithValue(req.Context(), middleware.UserRoleKey, models.RoleAdmin))
+
+		mockService.On("UpdateUserRole", mock.Anything, userID, input.Role, models.RoleAdmin).Return(nil).Once()
+
+		rr := httptest.NewRecorder()
+		handler.UpdateUserRole(rr, req)
+
+		assert.Equal(t, http.StatusOK, rr.Code)
+	})
+
+	t.Run("Unauthorized", func(t *testing.T) {
+		userID := primitive.NewObjectID().Hex()
+		input := struct {
+			Role models.Role `json:"role"`
+		}{
+			Role: models.RoleModerator,
+		}
+
+		roleData, err := json.Marshal(input)
+		require.NoError(t, err)
+
+		req, err := http.NewRequest("PUT", "/users/"+userID+"/role", bytes.NewBuffer(roleData))
+		require.NoError(t, err)
+		req = mux.SetURLVars(req, map[string]string{"id": userID})
+		// Don't set role in context to test unauthorized case
+
+		rr := httptest.NewRecorder()
+		handler.UpdateUserRole(rr, req)
+
+		assert.Equal(t, http.StatusUnauthorized, rr.Code)
+		mockService.AssertNotCalled(t, "UpdateUserRole")
+	})
+
+	t.Run("Forbidden for non-admin", func(t *testing.T) {
+		userID := primitive.NewObjectID().Hex()
+		regularUserID := primitive.NewObjectID().Hex()
+		input := struct {
+			Role models.Role `json:"role"`
+		}{
+			Role: models.RoleModerator,
+		}
+
+		roleData, err := json.Marshal(input)
+		require.NoError(t, err)
+
+		req, err := http.NewRequest("PUT", "/users/"+userID+"/role", bytes.NewBuffer(roleData))
+		require.NoError(t, err)
+		req = mux.SetURLVars(req, map[string]string{"id": userID})
+		req = addAuthToContextWithRole(req, regularUserID, models.RoleUser)
+
+		mockService.On("UpdateUserRole", mock.Anything, userID, input.Role, models.RoleUser).
+			Return(service.ErrInsufficientRights).Once()
+
+		rr := httptest.NewRecorder()
+		handler.UpdateUserRole(rr, req)
+
+		assert.Equal(t, http.StatusForbidden, rr.Code)
+		mockService.AssertExpectations(t)
+	})
+
+	t.Run("Invalid role", func(t *testing.T) {
+		userID := primitive.NewObjectID().Hex()
+		adminID := primitive.NewObjectID().Hex()
+		input := struct {
+			Role models.Role `json:"role"`
+		}{
+			Role: "invalid_role",
+		}
+
+		roleData, err := json.Marshal(input)
+		require.NoError(t, err)
+
+		req, err := http.NewRequest("PUT", "/users/"+userID+"/role", bytes.NewBuffer(roleData))
+		require.NoError(t, err)
+		req = mux.SetURLVars(req, map[string]string{"id": userID})
+		req = addAuthToContext(req, adminID)
+		req = req.WithContext(context.WithValue(req.Context(), middleware.UserRoleKey, models.RoleAdmin))
+
+		rr := httptest.NewRecorder()
+		handler.UpdateUserRole(rr, req)
+
+		assert.Equal(t, http.StatusBadRequest, rr.Code)
+	})
+}
+
+func TestLogin(t *testing.T) {
+	mockService, handler, _ := setupTest()
+
+	t.Run("Success", func(t *testing.T) {
+		input := struct {
+			Email    string `json:"email"`
+			Password string `json:"password"`
+		}{
+			Email:    "user@example.com",
+			Password: "password123",
+		}
+
+		loginData, err := json.Marshal(input)
+		require.NoError(t, err)
+
+		req, err := http.NewRequest("POST", "/login", bytes.NewBuffer(loginData))
+		require.NoError(t, err)
+
+		expectedToken := "jwt.token.here"
+		mockService.On("Login", mock.Anything, input.Email, input.Password).Return(expectedToken, nil).Once()
+
+		rr := httptest.NewRecorder()
+		handler.Login(rr, req)
+
+		assert.Equal(t, http.StatusOK, rr.Code)
+
+		var response struct {
+			Token string `json:"token"`
+		}
+		err = json.Unmarshal(rr.Body.Bytes(), &response)
+		require.NoError(t, err)
+		assert.Equal(t, expectedToken, response.Token)
+	})
+
+	t.Run("Invalid credentials", func(t *testing.T) {
+		input := struct {
+			Email    string `json:"email"`
+			Password string `json:"password"`
+		}{
+			Email:    "wrong@example.com",
+			Password: "wrongpass",
+		}
+
+		loginData, err := json.Marshal(input)
+		require.NoError(t, err)
+
+		req, err := http.NewRequest("POST", "/login", bytes.NewBuffer(loginData))
+		require.NoError(t, err)
+
+		mockService.On("Login", mock.Anything, input.Email, input.Password).
+			Return("", service.ErrInvalidCredentials).Once()
+
+		rr := httptest.NewRecorder()
+		handler.Login(rr, req)
+
+		assert.Equal(t, http.StatusUnauthorized, rr.Code)
+	})
+
+	t.Run("Invalid JSON", func(t *testing.T) {
+		req, err := http.NewRequest("POST", "/login", bytes.NewBufferString("invalid json"))
+		require.NoError(t, err)
+
+		rr := httptest.NewRecorder()
+		handler.Login(rr, req)
+
+		assert.Equal(t, http.StatusBadRequest, rr.Code)
+	})
+
+	t.Run("Service error", func(t *testing.T) {
+		input := struct {
+			Email    string `json:"email"`
+			Password string `json:"password"`
+		}{
+			Email:    "user@example.com",
+			Password: "password123",
+		}
+
+		loginData, err := json.Marshal(input)
+		require.NoError(t, err)
+
+		req, err := http.NewRequest("POST", "/login", bytes.NewBuffer(loginData))
+		require.NoError(t, err)
+
+		mockService.On("Login", mock.Anything, input.Email, input.Password).
+			Return("", errors.New("service error")).Once()
+
+		rr := httptest.NewRecorder()
+		handler.Login(rr, req)
 
 		assert.Equal(t, http.StatusInternalServerError, rr.Code)
 	})

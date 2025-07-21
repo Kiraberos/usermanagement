@@ -1,0 +1,38 @@
+package router
+
+import (
+	"github.com/gorilla/mux"
+	httpSwagger "github.com/swaggo/http-swagger"
+	"log/slog"
+	"task-4.1-user-management/internal/api"
+	"task-4.1-user-management/internal/middleware"
+)
+
+type Router struct {
+	userHandler *api.UserHandler
+	jwtService  middleware.JWTService
+	logger      *slog.Logger
+}
+
+func New(userHandler *api.UserHandler, jwtService middleware.JWTService, logger *slog.Logger) *Router {
+	return &Router{
+		userHandler: userHandler,
+		jwtService:  jwtService,
+		logger:      logger,
+	}
+}
+
+func (r *Router) Setup() *mux.Router {
+	router := mux.NewRouter()
+	router.Use(middleware.RequestLogger(r.logger))
+
+	apiRouter := router.PathPrefix("/api").Subrouter()
+
+	jwtAuth := middleware.JWTAuth(r.jwtService, r.logger)
+	r.userHandler.RegisterRoutes(apiRouter, jwtAuth)
+
+	router.PathPrefix("/swagger/").Handler(httpSwagger.WrapHandler)
+	r.logger.Info("Swagger UI available at /swagger/index.html")
+
+	return router
+}

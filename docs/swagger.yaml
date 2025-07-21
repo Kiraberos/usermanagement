@@ -1,0 +1,498 @@
+basePath: /api
+definitions:
+  task-4_1-user-management_internal_models.LoginRequest:
+    properties:
+      email:
+        type: string
+      password:
+        type: string
+    required:
+      - email
+      - password
+    type: object
+  task-4_1-user-management_internal_models.LoginResponse:
+    properties:
+      token:
+        type: string
+    type: object
+  task-4_1-user-management_internal_models.PaginatedUsers:
+    properties:
+      page:
+        type: integer
+      pageSize:
+        type: integer
+      totalCount:
+        type: integer
+      totalPages:
+        type: integer
+      users:
+        items:
+          $ref: '#/definitions/task-4_1-user-management_internal_models.User'
+        type: array
+    type: object
+  task-4_1-user-management_internal_models.Role:
+    enum:
+      - user
+      - moderator
+      - admin
+    type: string
+    x-enum-varnames:
+      - RoleUser
+      - RoleModerator
+      - RoleAdmin
+  task-4_1-user-management_internal_models.User:
+    properties:
+      createdAt:
+        type: string
+      deletedAt:
+        type: string
+      email:
+        type: string
+      firstName:
+        type: string
+      id:
+        type: string
+      lastName:
+        type: string
+      role:
+        allOf:
+          - $ref: '#/definitions/task-4_1-user-management_internal_models.Role'
+        enum:
+          - user
+          - moderator
+          - admin
+      updatedAt:
+        type: string
+    required:
+      - email
+      - firstName
+      - lastName
+      - role
+    type: object
+  task-4_1-user-management_internal_models.UserCreate:
+    properties:
+      email:
+        type: string
+      firstName:
+        type: string
+      lastName:
+        type: string
+      password:
+        minLength: 8
+        type: string
+    required:
+      - email
+      - firstName
+      - lastName
+      - password
+    type: object
+  task-4_1-user-management_internal_models.UserPasswordUpdate:
+    properties:
+      currentPassword:
+        type: string
+      newPassword:
+        minLength: 8
+        type: string
+    required:
+      - currentPassword
+      - newPassword
+    type: object
+  task-4_1-user-management_internal_models.UserRoleUpdate:
+    properties:
+      role:
+        allOf:
+          - $ref: '#/definitions/task-4_1-user-management_internal_models.Role'
+        enum:
+          - user
+          - moderator
+          - admin
+    required:
+      - role
+    type: object
+  task-4_1-user-management_internal_models.UserUpdate:
+    properties:
+      firstName:
+        type: string
+      lastName:
+        type: string
+    required:
+      - firstName
+      - lastName
+    type: object
+info:
+  contact: { }
+  description: REST API for user management with MongoDB backend
+  title: User Management API
+  version: "1.0"
+paths:
+  /login:
+    post:
+      consumes:
+        - application/json
+      description: Authenticates a user and returns a JWT token
+      parameters:
+        - description: Login credentials
+          in: body
+          name: credentials
+          required: true
+          schema:
+            $ref: '#/definitions/task-4_1-user-management_internal_models.LoginRequest'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/task-4_1-user-management_internal_models.LoginResponse'
+        "400":
+          description: Bad request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Invalid credentials
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Login user
+      tags:
+        - auth
+  /users:
+    get:
+      consumes:
+        - application/json
+      description: Returns a paginated list of users
+      parameters:
+        - default: 1
+          description: Page number (starting from 1)
+          in: query
+          name: page
+          type: integer
+        - default: 10
+          description: Number of items per page
+          in: query
+          maximum: 100
+          minimum: 1
+          name: pageSize
+          type: integer
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/task-4_1-user-management_internal_models.PaginatedUsers'
+        "500":
+          description: error message
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List users
+      tags:
+        - users
+    post:
+      consumes:
+        - application/json
+      description: Creates a new user
+      parameters:
+        - description: User data
+          in: body
+          name: user
+          required: true
+          schema:
+            $ref: '#/definitions/task-4_1-user-management_internal_models.UserCreate'
+      produces:
+        - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/task-4_1-user-management_internal_models.User'
+        "400":
+          description: Bad request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Email already exists
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Create user
+      tags:
+        - users
+  /users/{id}:
+    delete:
+      consumes:
+        - application/json
+      description: Deletes a user
+      parameters:
+        - description: User ID
+          in: path
+          name: id
+          required: true
+          type: string
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: User deleted successfully
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: User not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+        - BearerAuth: [ ]
+      summary: Delete user
+      tags:
+        - users
+    get:
+      consumes:
+        - application/json
+      description: Returns a single user by ID
+      parameters:
+        - description: User ID
+          in: path
+          name: id
+          required: true
+          type: string
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/task-4_1-user-management_internal_models.User'
+        "404":
+          description: User not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get user by ID
+      tags:
+        - users
+    put:
+      consumes:
+        - application/json
+      description: Updates a user
+      parameters:
+        - description: User ID
+          in: path
+          name: id
+          required: true
+          type: string
+        - description: User data
+          in: body
+          name: user
+          required: true
+          schema:
+            $ref: '#/definitions/task-4_1-user-management_internal_models.UserUpdate'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/task-4_1-user-management_internal_models.User'
+        "400":
+          description: Bad request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: User not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+        - BearerAuth: [ ]
+      summary: Update user
+      tags:
+        - users
+  /users/{id}/password:
+    put:
+      consumes:
+        - application/json
+      description: Updates a user's password
+      parameters:
+        - description: User ID
+          in: path
+          name: id
+          required: true
+          type: string
+        - description: Password data
+          in: body
+          name: password
+          required: true
+          schema:
+            $ref: '#/definitions/task-4_1-user-management_internal_models.UserPasswordUpdate'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: Password updated successfully
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: User not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+        - BearerAuth: [ ]
+      summary: Update password
+      tags:
+        - users
+  /users/{id}/role:
+    patch:
+      consumes:
+        - application/json
+      description: Updates a user's role (admin-only)
+      parameters:
+        - description: User ID
+          in: path
+          name: id
+          required: true
+          type: string
+        - description: New role
+          in: body
+          name: role
+          required: true
+          schema:
+            $ref: '#/definitions/task-4_1-user-management_internal_models.UserRoleUpdate'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: Role updated successfully
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: User not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+        - BearerAuth: [ ]
+      summary: Update user role
+      tags:
+        - users
+schemes:
+  - http
+securityDefinitions:
+  BearerAuth:
+    description: 'JWT token authentication. Use format: Bearer {token}'
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

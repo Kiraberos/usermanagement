@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: user-management-api
+    restart: unless-stopped
+    ports:
+      - "${SERVER_PORT:-8080}:8080"
+    environment:
+      - MONGO_URI=mongodb://${MONGO_USER:-root}:${MONGO_PASSWORD:-root}@mongo:27017
+      - MONGO_DB_NAME=${MONGO_DB_NAME:-user_management}
+      - MONGO_COLLECTION_USERS=${MONGO_COLLECTION_USERS:-users}
+      - SERVER_PORT=${SERVER_PORT:-8080}
+      - SERVER_READ_TIMEOUT=${SERVER_READ_TIMEOUT:-10s}
+      - SERVER_WRITE_TIMEOUT=${SERVER_WRITE_TIMEOUT:-10s}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+    depends_on:
+      - mongo
+    networks:
+      - user-management-network
+
+  mongo:
+    image: mongo:7.0
+    container_name: user-management-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_USER:-root}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASSWORD:-root}
+    volumes:
+      - mongodb-data:/data/db
+    networks:
+      - user-management-network
+
+volumes:
+  mongodb-data:
+
+networks:
+  user-management-network:
+    driver: bridge

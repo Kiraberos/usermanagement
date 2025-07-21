@@ -1,14 +1,15 @@
 # User Management API
 
 A RESTful API for user management with MongoDB backend. This service provides endpoints for creating, retrieving,
-updating, and deleting user profiles.
+updating, and deleting user profiles with JWT-based authentication and role-based access control.
 
 ## Features
 
 - User registration and profile management
+- JWT authentication for secure API access
+- Role-based access control (user, moderator, admin roles)
 - Password hashing for secure storage
 - CRUD operations with REST API
-- Basic Auth protection for sensitive operations
 - MongoDB as the database backend
 - Pagination for user listings
 - Comprehensive test coverage
@@ -45,7 +46,7 @@ make docker-run    # Start the application and MongoDB containers
 1. Copy `.env.example` to `.env` and adjust values as needed:
 
 ```bash
-cp .env.example .env
+make setup-env
 ```
 
 2. Build and run the application:
@@ -74,18 +75,34 @@ This interactive documentation allows you to:
 
 ## API Endpoints
 
-| Method | Endpoint                 | Description            | Auth       |
-|--------|--------------------------|------------------------|------------|
-| GET    | /api/users               | List users (paginated) | No         |
-| POST   | /api/users               | Create a new user      | No         |
-| GET    | /api/users/{id}          | Get user by ID         | No         |
-| PUT    | /api/users/{id}          | Update user            | Basic Auth |
-| DELETE | /api/users/{id}          | Delete user            | Basic Auth |
-| PUT    | /api/users/{id}/password | Change password        | Basic Auth |
+| Method | Endpoint                 | Description              | Auth Required |
+|--------|--------------------------|--------------------------|---------------|
+| POST   | /api/auth/login          | Log in and get JWT token | No            |
+| GET    | /api/users               | List users (paginated)   | No            |
+| POST   | /api/users               | Create a new user        | No            |
+| GET    | /api/users/{id}          | Get user by ID           | No            |
+| PUT    | /api/users/{id}          | Update user              | JWT           |
+| DELETE | /api/users/{id}          | Delete user              | JWT           |
+| PUT    | /api/users/{id}/password | Change password          | JWT           |
+| PUT    | /api/users/{id}/role     | Update user role         | JWT (Admin)   |
 
 ## Authentication
 
-Protected endpoints use Basic Authentication. Use your email and password to authenticate.
+The API uses JWT (JSON Web Token) authentication. To access protected endpoints:
+
+1. Obtain a JWT token by sending a POST request to `/api/auth/login` with valid credentials
+2. Include the token in the Authorization header of subsequent requests:
+   ```
+   Authorization: Bearer <your_token>
+   ```
+
+## User Roles
+
+The system supports three user roles with different permission levels:
+
+- **User**: Basic access to own resources
+- **Moderator**: Elevated permissions for user management
+- **Admin**: Full system access, including role management
 
 ## Environment Variables
 
@@ -98,6 +115,8 @@ Protected endpoints use Basic Authentication. Use your email and password to aut
 | MONGO_DB_NAME          | MongoDB database name                    | user_management                     |
 | MONGO_COLLECTION_USERS | MongoDB users collection                 | users                               |
 | LOG_LEVEL              | Logging level (debug, info, warn, error) | info                                |
+| JWT_SECRET             | Secret key for JWT signing               | your-secret-key                     |
+| JWT_TTL                | JWT token time-to-live duration          | 24h                                 |
 
 ## Available Make Commands
 

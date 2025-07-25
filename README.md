@@ -10,6 +10,7 @@ updating, and deleting user profiles with JWT-based authentication and role-base
 - Role-based access control (user, moderator, admin roles)
 - Password hashing for secure storage
 - CRUD operations with REST API
+- User reputation voting system with upvotes and downvotes
 - MongoDB as the database backend
 - Pagination for user listings
 - Comprehensive test coverage
@@ -85,6 +86,9 @@ This interactive documentation allows you to:
 | DELETE | /api/users/{id}          | Delete user              | JWT           |
 | PUT    | /api/users/{id}/password | Change password          | JWT           |
 | PUT    | /api/users/{id}/role     | Update user role         | JWT (Admin)   |
+| POST   | /api/users/{id}/vote     | Vote for a user          | JWT           |
+| DELETE | /api/users/{id}/vote     | Withdraw a vote          | JWT           |
+| GET    | /api/users/{id}/rating   | Get user's rating        | No            |
 
 ## Authentication
 
@@ -103,6 +107,53 @@ The system supports three user roles with different permission levels:
 - **User**: Basic access to own resources
 - **Moderator**: Elevated permissions for user management
 - **Admin**: Full system access, including role management
+
+## Voting System
+
+The API includes a reputation-based voting system with the following features:
+
+### Key Features
+
+- **Bidirectional Voting**: Users can upvote (+1) or downvote (-1) other users
+- **Anti-abuse Mechanisms**:
+   - Rate limiting: users can only vote once per minute for the same target
+   - Self-voting prevention: users cannot vote for themselves
+- **Vote Management**: Users can withdraw their votes
+- **Real-time Rating**: User reputation scores are calculated in real-time
+
+### Vote Endpoints
+
+#### Vote for a User
+
+```
+POST /api/users/{id}/vote
+```
+
+Request body:  1 for upvote, -1 for downvote
+
+```json
+{
+   "vote": 1
+}
+```
+
+Authentication required. Returns 200 OK on success.
+
+#### Withdraw a Vote
+
+```
+DELETE /api/users/{id}/vote
+```
+
+Authentication required. Returns 200 OK on success.
+
+#### Get User Rating
+
+```
+GET /api/users/{id}/rating
+```
+
+Returns the current rating (sum of all votes) for the specified user.
 
 ## Environment Variables
 

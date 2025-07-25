@@ -10,13 +10,15 @@ import (
 
 type Router struct {
 	userHandler *api.UserHandler
+	voteHandler *api.VoteHandler
 	jwtService  middleware.JWTService
 	logger      *slog.Logger
 }
 
-func New(userHandler *api.UserHandler, jwtService middleware.JWTService, logger *slog.Logger) *Router {
+func New(userHandler *api.UserHandler, voteHandler *api.VoteHandler, jwtService middleware.JWTService, logger *slog.Logger) *Router {
 	return &Router{
 		userHandler: userHandler,
+		voteHandler: voteHandler,
 		jwtService:  jwtService,
 		logger:      logger,
 	}
@@ -30,6 +32,7 @@ func (r *Router) Setup() *mux.Router {
 
 	jwtAuth := middleware.JWTAuth(r.jwtService, r.logger)
 	r.userHandler.RegisterRoutes(apiRouter, jwtAuth)
+	r.voteHandler.RegisterRoutes(apiRouter, jwtAuth)
 
 	router.PathPrefix("/swagger/").Handler(httpSwagger.WrapHandler)
 	r.logger.Info("Swagger UI available at /swagger/index.html")

@@ -27,18 +27,29 @@ type UserService interface {
 	Login(ctx context.Context, email, password string) (string, error)
 }
 
-type UserHandler struct {
-	userService UserService
-	logger      *slog.Logger
-	validator   *validator.Validator
+type RatingService interface {
+	GetRating(ctx context.Context, targetID string) (int, error)
 }
 
+type UserHandler struct {
+	userService   UserService
+	ratingService RatingService
+	logger        *slog.Logger
+	validator     *validator.Validator
+}
+
+// NewUserHandler creates a new UserHandler
 func NewUserHandler(userService UserService, logger *slog.Logger) *UserHandler {
 	return &UserHandler{
 		userService: userService,
 		logger:      logger,
 		validator:   validator.New(),
 	}
+}
+
+func (h *UserHandler) WithRatingService(ratingService RatingService) *UserHandler {
+	h.ratingService = ratingService
+	return h
 }
 
 func (h *UserHandler) RegisterRoutes(r *mux.Router, authMiddleware mux.MiddlewareFunc) {
@@ -277,6 +288,14 @@ func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if h.ratingService != nil {
+		rating, err := h.ratingService.GetRating(r.Context(), id)
+		if err == nil {
+			user.Rating = rating
+		} else {
+			h.logger.ErrorContext(r.Context(), "Failed to get user rating", "error", err, "userId", id)
+		}
+	}
 	h.respondWithJSON(w, http.StatusOK, user)
 }
 

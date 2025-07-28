@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"task-4.1-user-management/internal/api/response"
 	"task-4.1-user-management/internal/middleware"
 	"task-4.1-user-management/internal/models"
 	"task-4.1-user-management/internal/service"
@@ -24,6 +25,7 @@ type VoteHandler struct {
 	voteService VoteService
 	logger      *slog.Logger
 	validator   *validator.Validator
+	responder   *response.Handler
 }
 
 func NewVoteHandler(voteService VoteService, logger *slog.Logger) *VoteHandler {
@@ -31,6 +33,7 @@ func NewVoteHandler(voteService VoteService, logger *slog.Logger) *VoteHandler {
 		voteService: voteService,
 		logger:      logger,
 		validator:   validator.New(),
+		responder:   response.New(logger),
 	}
 }
 
@@ -69,20 +72,20 @@ func (h *VoteHandler) VoteUser(w http.ResponseWriter, r *http.Request) {
 	var req models.VoteRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		if errors.Is(err, io.EOF) {
-			h.respondWithError(w, http.StatusBadRequest, "Request body is required")
+			h.responder.WithError(w, http.StatusBadRequest, "Request body is required")
 			return
 		}
-		h.respondWithError(w, http.StatusBadRequest, "Invalid JSON format")
+		h.responder.WithError(w, http.StatusBadRequest, "Invalid JSON format")
 		return
 	}
 
 	if err := h.validator.Validate(req); err != nil {
-		h.respondWithError(w, http.StatusBadRequest, err.Error())
+		h.responder.WithError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	if req.Vote != models.Upvote && req.Vote != models.Downvote {
-		h.respondWithError(w, http.StatusBadRequest, "Invalid vote value: must be 1 or -1")
+		h.responder.WithError(w, http.StatusBadRequest, "Invalid vote value: must be 1 or -1")
 		return
 	}
 
@@ -90,23 +93,23 @@ func (h *VoteHandler) VoteUser(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrUserNotFound):
-			h.respondWithError(w, http.StatusNotFound, "User not found")
+			h.responder.WithError(w, http.StatusNotFound, "User not found")
 		case errors.Is(err, service.ErrSelfVote):
-			h.respondWithError(w, http.StatusForbidden, "Cannot vote for yourself")
+			h.responder.WithError(w, http.StatusForbidden, "Cannot vote for yourself")
 		case errors.Is(err, service.ErrRateLimited):
-			h.respondWithError(w, http.StatusTooManyRequests, "Rate limited: can only vote once per minute")
+			h.responder.WithError(w, http.StatusTooManyRequests, "Rate limited: can only vote once per minute")
 		case errors.Is(err, service.ErrInvalidVoteValue):
-			h.respondWithError(w, http.StatusBadRequest, "Invalid vote value: must be 1 or -1")
+			h.responder.WithError(w, http.StatusBadRequest, "Invalid vote value: must be 1 or -1")
 		case errors.Is(err, service.ErrVoteAlreadyExists):
-			h.respondWithError(w, http.StatusForbidden, "Cannot vote twice for the same profile")
+			h.responder.WithError(w, http.StatusForbidden, "Cannot vote twice for the same profile")
 		default:
 			h.logger.ErrorContext(r.Context(), "Failed to vote", "error", err, "userID", userID, "targetID", targetID)
-			h.respondWithError(w, http.StatusInternalServerError, "Failed to vote")
+			h.responder.WithError(w, http.StatusInternalServerError, "Failed to vote")
 		}
 		return
 	}
 
-	h.respondWithJSON(w, http.StatusOK, map[string]string{"message": "Vote successful"})
+	h.responder.WithJSON(w, http.StatusOK, map[string]string{"message": "Vote successful"})
 }
 
 // WithdrawVote allows a user to withdraw their vote from another user's profile
@@ -132,34 +135,15 @@ func (h *VoteHandler) WithdrawVote(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrVoteNotFound):
-			h.respondWithError(w, http.StatusNotFound, "Vote not found")
+			h.responder.WithError(w, http.StatusNotFound, "Vote not found")
 		case errors.Is(err, service.ErrUserNotFound):
-			h.respondWithError(w, http.StatusNotFound, "User not found")
+			h.responder.WithError(w, http.StatusNotFound, "User not found")
 		default:
 			h.logger.ErrorContext(r.Context(), "Failed to withdraw vote", "error", err, "userID", userID, "targetID", targetID)
-			h.respondWithError(w, http.StatusInternalServerError, "Failed to withdraw vote")
+			h.responder.WithError(w, http.StatusInternalServerError, "Failed to withdraw vote")
 		}
 		return
 	}
 
-	h.respondWithJSON(w, http.StatusOK, map[string]string{"message": "Vote withdrawn successfully"})
-}
-
-func (h *VoteHandler) respondWithJSON(w http.ResponseWriter, status int, data interface{}) {
-	response, err := json.Marshal(data)
-	if err != nil {
-		h.logger.ErrorContext(context.Background(), "Failed to marshal response", "error", err)
-		w.WriteHeader(http.StatusInternalServerError)
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	if _, err := w.Write(response); err != nil {
-		h.logger.ErrorContext(context.Background(), "Failed to write response", "error", err)
-		return
-	}
-}
-
-func (h *VoteHandler) respondWithError(w http.ResponseWriter, status int, message string) {
-	h.respondWithJSON(w, status, map[string]string{"error": message})
+	h.responder.WithJSON(w, http.StatusOK, map[string]string{"message": "Vote withdrawn successfully"})
 }

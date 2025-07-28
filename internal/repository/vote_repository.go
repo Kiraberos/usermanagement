@@ -3,11 +3,13 @@ package repository
 import (
 	"context"
 	"errors"
+	"log"
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
 	"task-4.1-user-management/internal/models"
 )
 
@@ -15,13 +17,13 @@ var (
 	ErrVoteNotFound = errors.New("vote not found")
 	ErrRateLimited  = errors.New("rate limited: can only vote once per minute")
 	ErrSelfVote     = errors.New("cannot vote for yourself")
+	ErrAlreadyVoted = errors.New("cannot vote twice for the same profile")
 )
 
 type VoteRepository interface {
 	Vote(ctx context.Context, userID, targetID primitive.ObjectID, value models.VoteValue) error
 	Withdraw(ctx context.Context, userID, targetID primitive.ObjectID) error
 	GetRating(ctx context.Context, targetID primitive.ObjectID) (int, error)
-	GetVote(ctx context.Context, userID, targetID primitive.ObjectID) (*models.Vote, error)
 }
 
 type MongoVoteRepository struct {
@@ -30,10 +32,16 @@ type MongoVoteRepository struct {
 }
 
 func NewMongoVoteRepository(db *mongo.Database, votesCollection, usersCollection string) *MongoVoteRepository {
-	return &MongoVoteRepository{
+	repo := &MongoVoteRepository{
 		collection: db.Collection(votesCollection),
 		userColl:   db.Collection(usersCollection),
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := repo.ensureIndexes(ctx); err != nil {
+		log.Fatal("failed to ensure indexes: " + err.Error())
+	}
+	return repo
 }
 
 func (r *MongoVoteRepository) Vote(ctx context.Context, userID, targetID primitive.ObjectID, value models.VoteValue) error {
@@ -61,6 +69,10 @@ func (r *MongoVoteRepository) Vote(ctx context.Context, userID, targetID primiti
 	if err == nil {
 		if now.Sub(existingVote.LastVote) < time.Minute {
 			return ErrRateLimited
+		}
+
+		if existingVote.Value == value {
+			return ErrAlreadyVoted
 		}
 
 		update := bson.M{
@@ -109,7 +121,6 @@ func (r *MongoVoteRepository) Withdraw(ctx context.Context, userID, targetID pri
 	return nil
 }
 
-// GetRating calculates the total rating for a user
 func (r *MongoVoteRepository) GetRating(ctx context.Context, targetID primitive.ObjectID) (int, error) {
 	var targetUser bson.M
 	err := r.userColl.FindOne(ctx, bson.M{"_id": targetID, "deleted_at": nil}).Decode(&targetUser)
@@ -159,20 +170,15 @@ func (r *MongoVoteRepository) GetRating(ctx context.Context, targetID primitive.
 	return results[0].Total, nil
 }
 
-// GetVote retrieves a specific vote by userID and targetID
-func (r *MongoVoteRepository) GetVote(ctx context.Context, userID, targetID primitive.ObjectID) (*models.Vote, error) {
-	var vote models.Vote
-	err := r.collection.FindOne(ctx, bson.M{
-		"user_id":   userID,
-		"target_id": targetID,
-	}).Decode(&vote)
-
-	if err != nil {
-		if errors.Is(err, mongo.ErrNoDocuments) {
-			return nil, ErrVoteNotFound
-		}
-		return nil, err
+func (r *MongoVoteRepository) ensureIndexes(ctx context.Context) error {
+	indexModel := mongo.IndexModel{
+		Keys: bson.D{
+			{Key: "user_id", Value: 1},
+			{Key: "target_id", Value: 1},
+		},
+		Options: options.Index().SetUnique(true),
 	}
 
-	return &vote, nil
+	_, err := r.collection.Indexes().CreateOne(ctx, indexModel)
+	return err
 }

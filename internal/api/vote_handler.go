@@ -4,11 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/gorilla/mux"
 	"io"
 	"log/slog"
 	"net/http"
-
-	"github.com/gorilla/mux"
 	"task-4.1-user-management/internal/middleware"
 	"task-4.1-user-management/internal/models"
 	"task-4.1-user-management/internal/service"
@@ -39,7 +38,6 @@ func (h *VoteHandler) RegisterRoutes(r *mux.Router, authMiddleware mux.Middlewar
 	protected := r.NewRoute().Subrouter()
 	protected.Use(authMiddleware)
 
-	// Vote endpoints - use /users/ instead of /profiles/ to match existing patterns
 	protected.HandleFunc("/users/{id}/vote", h.VoteUser).Methods("POST")
 	protected.HandleFunc("/users/{id}/vote", h.WithdrawVote).Methods("DELETE")
 }
@@ -99,6 +97,8 @@ func (h *VoteHandler) VoteUser(w http.ResponseWriter, r *http.Request) {
 			h.respondWithError(w, http.StatusTooManyRequests, "Rate limited: can only vote once per minute")
 		case errors.Is(err, service.ErrInvalidVoteValue):
 			h.respondWithError(w, http.StatusBadRequest, "Invalid vote value: must be 1 or -1")
+		case errors.Is(err, service.ErrVoteAlreadyExists):
+			h.respondWithError(w, http.StatusForbidden, "Cannot vote twice for the same profile")
 		default:
 			h.logger.ErrorContext(r.Context(), "Failed to vote", "error", err, "userID", userID, "targetID", targetID)
 			h.respondWithError(w, http.StatusInternalServerError, "Failed to vote")

@@ -18,6 +18,10 @@ type mockVoteRepository struct {
 	mock.Mock
 }
 
+type mockUserRepository struct {
+	mock.Mock
+}
+
 func (m *mockVoteRepository) Vote(ctx context.Context, userID, targetID primitive.ObjectID, value models.VoteValue) error {
 	args := m.Called(ctx, userID, targetID, value)
 	return args.Error(0)
@@ -41,11 +45,6 @@ func (m *mockVoteRepository) GetVote(ctx context.Context, userID, targetID primi
 	return args.Get(0).(*models.Vote), args.Error(1)
 }
 
-// mockUserRepository is a simplified mock implementation of the UserRepository interface
-type mockUserRepository struct {
-	mock.Mock
-}
-
 func (m *mockUserRepository) GetByID(ctx context.Context, id string) (*models.User, error) {
 	args := m.Called(ctx, id)
 	if args.Get(0) == nil {
@@ -54,7 +53,6 @@ func (m *mockUserRepository) GetByID(ctx context.Context, id string) (*models.Us
 	return args.Get(0).(*models.User), args.Error(1)
 }
 
-// Implement other required methods of UserRepository interface with empty implementations
 func (m *mockUserRepository) Create(ctx context.Context, user *models.User) error {
 	return nil
 }

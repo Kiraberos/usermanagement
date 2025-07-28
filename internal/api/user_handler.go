@@ -38,7 +38,6 @@ type UserHandler struct {
 	validator     *validator.Validator
 }
 
-// NewUserHandler creates a new UserHandler
 func NewUserHandler(userService UserService, logger *slog.Logger) *UserHandler {
 	return &UserHandler{
 		userService: userService,

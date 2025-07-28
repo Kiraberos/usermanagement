@@ -11,17 +11,17 @@ import (
 )
 
 var (
-	ErrInvalidVoteValue = errors.New("invalid vote value: must be -1 or 1")
-	ErrSelfVote         = errors.New("cannot vote for yourself")
-	ErrRateLimited      = errors.New("rate limited: can only vote once per minute")
-	ErrVoteNotFound     = errors.New("vote not found")
+	ErrInvalidVoteValue  = errors.New("invalid vote value: must be -1 or 1")
+	ErrSelfVote          = errors.New("cannot vote for yourself")
+	ErrRateLimited       = errors.New("rate limited: can only vote once per minute")
+	ErrVoteNotFound      = errors.New("vote not found")
+	ErrVoteAlreadyExists = errors.New("cannot vote twice for the same profile")
 )
 
 type VoteRepository interface {
 	Vote(ctx context.Context, userID, targetID primitive.ObjectID, value models.VoteValue) error
 	Withdraw(ctx context.Context, userID, targetID primitive.ObjectID) error
 	GetRating(ctx context.Context, targetID primitive.ObjectID) (int, error)
-	GetVote(ctx context.Context, userID, targetID primitive.ObjectID) (*models.Vote, error)
 }
 
 type VoteService struct {
@@ -75,6 +75,9 @@ func (s *VoteService) Vote(ctx context.Context, userID string, targetID string, 
 		}
 		if errors.Is(err, repository.ErrSelfVote) {
 			return ErrSelfVote
+		}
+		if errors.Is(err, repository.ErrAlreadyVoted) {
+			return ErrVoteAlreadyExists
 		}
 		s.logger.ErrorContext(ctx, "Failed to vote", "error", err, "userID", userID, "targetID", targetID, "vote", vote)
 		return err

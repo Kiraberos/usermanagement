@@ -6,7 +6,6 @@ import (
 	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
-// VoteValue represents the possible values for a vote
 type VoteValue int
 
 const (

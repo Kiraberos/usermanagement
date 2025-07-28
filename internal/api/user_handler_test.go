@@ -692,7 +692,6 @@ func TestUpdateUserRole(t *testing.T) {
 		req, err := http.NewRequest("PUT", "/users/"+userID+"/role", bytes.NewBuffer(roleData))
 		require.NoError(t, err)
 		req = mux.SetURLVars(req, map[string]string{"id": userID})
-		// Don't set role in context to test unauthorized case
 
 		rr := httptest.NewRecorder()
 		handler.UpdateUserRole(rr, req)

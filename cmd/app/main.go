@@ -65,7 +65,6 @@ func main() {
 	voteRepo := repository.NewMongoVoteRepository(
 		mongodb.Database,
 		cfg.Database.CollectionVotes,
-		cfg.Database.CollectionUsers,
 	)
 
 	userService := service.NewUserService(userRepo, logger, jwtService)

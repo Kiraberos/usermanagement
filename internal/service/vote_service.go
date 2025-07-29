@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"time"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"task-4.1-user-management/internal/models"
@@ -15,12 +16,14 @@ var (
 	ErrSelfVote          = errors.New("cannot vote for yourself")
 	ErrRateLimited       = errors.New("rate limited: can only vote once per minute")
 	ErrVoteNotFound      = errors.New("vote not found")
-	ErrVoteAlreadyExists = errors.New("cannot vote twice for the same profile")
+	ErrVoteAlreadyExists = errors.New("cannot vote twice for the same profile with same value")
 )
 
 type VoteRepository interface {
-	Vote(ctx context.Context, userID, targetID primitive.ObjectID, value models.VoteValue) error
-	Withdraw(ctx context.Context, userID, targetID primitive.ObjectID) error
+	CreateVote(ctx context.Context, vote *models.Vote) error
+	UpdateVote(ctx context.Context, userID, targetID primitive.ObjectID, value models.VoteValue, lastVote time.Time) error
+	GetVote(ctx context.Context, userID, targetID primitive.ObjectID) (*models.Vote, error)
+	DeleteVote(ctx context.Context, userID, targetID primitive.ObjectID) error
 	GetRating(ctx context.Context, targetID primitive.ObjectID) (int, error)
 }
 
@@ -38,8 +41,8 @@ func NewVoteService(voteRepo VoteRepository, userRepo UserRepository, logger *sl
 	}
 }
 
-func (s *VoteService) Vote(ctx context.Context, userID string, targetID string, vote models.VoteValue) error {
-	if vote != models.Upvote && vote != models.Downvote {
+func (s *VoteService) Vote(ctx context.Context, userID string, targetID string, value models.VoteValue) error {
+	if value != models.Upvote && value != models.Downvote {
 		return ErrInvalidVoteValue
 	}
 
@@ -68,22 +71,50 @@ func (s *VoteService) Vote(ctx context.Context, userID string, targetID string, 
 		return err
 	}
 
-	err = s.voteRepo.Vote(ctx, userObjID, targetObjID, vote)
-	if err != nil {
-		if errors.Is(err, repository.ErrRateLimited) {
-			return ErrRateLimited
-		}
-		if errors.Is(err, repository.ErrSelfVote) {
-			return ErrSelfVote
-		}
-		if errors.Is(err, repository.ErrAlreadyVoted) {
-			return ErrVoteAlreadyExists
-		}
-		s.logger.ErrorContext(ctx, "Failed to vote", "error", err, "userID", userID, "targetID", targetID, "vote", vote)
+	existingVote, err := s.voteRepo.GetVote(ctx, userObjID, targetObjID)
+	if err != nil && !errors.Is(err, repository.ErrVoteNotFound) {
+		s.logger.ErrorContext(ctx, "Failed to check existing vote", "error", err)
 		return err
 	}
 
-	s.logger.InfoContext(ctx, "User voted successfully", "userID", userID, "targetID", targetID, "vote", vote)
+	now := time.Now()
+
+	if existingVote != nil {
+		if now.Sub(existingVote.LastVote) < time.Minute {
+			return ErrRateLimited
+		}
+
+		if existingVote.Value == value {
+			return ErrVoteAlreadyExists
+		}
+
+		err = s.voteRepo.UpdateVote(ctx, userObjID, targetObjID, value, now)
+		if err != nil {
+			s.logger.ErrorContext(ctx, "Failed to update vote", "error", err)
+			return err
+		}
+	} else {
+		vote := &models.Vote{
+			UserID:    userObjID,
+			TargetID:  targetObjID,
+			Value:     value,
+			CreatedAt: now,
+			UpdatedAt: now,
+			LastVote:  now,
+		}
+
+		err = s.voteRepo.CreateVote(ctx, vote)
+		if err != nil {
+			s.logger.ErrorContext(ctx, "Failed to create vote", "error", err)
+			return err
+		}
+	}
+
+	s.logger.InfoContext(ctx, "Vote operation successful",
+		"userID", userID,
+		"targetID", targetID,
+		"value", value,
+		"operation", existingVote == nil)
 	return nil
 }
 
@@ -100,16 +131,16 @@ func (s *VoteService) Withdraw(ctx context.Context, userID string, targetID stri
 		return err
 	}
 
-	err = s.voteRepo.Withdraw(ctx, userObjID, targetObjID)
+	err = s.voteRepo.DeleteVote(ctx, userObjID, targetObjID)
 	if err != nil {
 		if errors.Is(err, repository.ErrVoteNotFound) {
 			return ErrVoteNotFound
 		}
-		s.logger.ErrorContext(ctx, "Failed to withdraw vote", "error", err, "userID", userID, "targetID", targetID)
+		s.logger.ErrorContext(ctx, "Failed to withdraw vote", "error", err)
 		return err
 	}
 
-	s.logger.InfoContext(ctx, "User withdrew vote successfully", "userID", userID, "targetID", targetID)
+	s.logger.InfoContext(ctx, "Vote withdrawn successfully", "userID", userID, "targetID", targetID)
 	return nil
 }
 
@@ -120,12 +151,18 @@ func (s *VoteService) GetRating(ctx context.Context, targetID string) (int, erro
 		return 0, err
 	}
 
-	rating, err := s.voteRepo.GetRating(ctx, targetObjID)
+	_, err = s.userRepo.GetByID(ctx, targetID)
 	if err != nil {
 		if errors.Is(err, repository.ErrUserNotFound) {
 			return 0, ErrUserNotFound
 		}
-		s.logger.ErrorContext(ctx, "Failed to get user rating", "error", err, "targetID", targetID)
+		s.logger.ErrorContext(ctx, "Failed to get user", "error", err, "targetID", targetID)
+		return 0, err
+	}
+
+	rating, err := s.voteRepo.GetRating(ctx, targetObjID)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "Failed to get rating", "error", err, "targetID", targetID)
 		return 0, err
 	}
 

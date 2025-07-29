@@ -10,6 +10,7 @@ import (
 	"strconv"
 
 	"github.com/gorilla/mux"
+	"task-4.1-user-management/internal/api/response"
 	"task-4.1-user-management/internal/middleware"
 	"task-4.1-user-management/internal/models"
 	"task-4.1-user-management/internal/service"
@@ -27,10 +28,16 @@ type UserService interface {
 	Login(ctx context.Context, email, password string) (string, error)
 }
 
+type RatingService interface {
+	GetRating(ctx context.Context, targetID string) (int, error)
+}
+
 type UserHandler struct {
-	userService UserService
-	logger      *slog.Logger
-	validator   *validator.Validator
+	userService   UserService
+	ratingService RatingService
+	logger        *slog.Logger
+	validator     *validator.Validator
+	responder     *response.Handler
 }
 
 func NewUserHandler(userService UserService, logger *slog.Logger) *UserHandler {
@@ -38,7 +45,13 @@ func NewUserHandler(userService UserService, logger *slog.Logger) *UserHandler {
 		userService: userService,
 		logger:      logger,
 		validator:   validator.New(),
+		responder:   response.New(logger),
 	}
+}
+
+func (h *UserHandler) WithRatingService(ratingService RatingService) *UserHandler {
+	h.ratingService = ratingService
+	return h
 }
 
 func (h *UserHandler) RegisterRoutes(r *mux.Router, authMiddleware mux.MiddlewareFunc) {
@@ -72,30 +85,30 @@ func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var req models.LoginRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		if errors.Is(err, io.EOF) {
-			h.respondWithError(w, http.StatusBadRequest, "Request body is required")
+			h.responder.WithError(w, http.StatusBadRequest, "Request body is required")
 			return
 		}
-		h.respondWithError(w, http.StatusBadRequest, "Invalid JSON format")
+		h.responder.WithError(w, http.StatusBadRequest, "Invalid JSON format")
 		return
 	}
 
 	if err := h.validator.Validate(req); err != nil {
-		h.respondWithError(w, http.StatusBadRequest, err.Error())
+		h.responder.WithError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	token, err := h.userService.Login(r.Context(), req.Email, req.Password)
 	if err != nil {
 		if errors.Is(err, service.ErrInvalidCredentials) {
-			h.respondWithError(w, http.StatusUnauthorized, "Invalid email or password")
+			h.responder.WithError(w, http.StatusUnauthorized, "Invalid email or password")
 			return
 		}
 		h.logger.ErrorContext(r.Context(), "Login failed", "error", err, "email", req.Email)
-		h.respondWithError(w, http.StatusInternalServerError, "Authentication failed")
+		h.responder.WithError(w, http.StatusInternalServerError, "Authentication failed")
 		return
 	}
 
-	h.respondWithJSON(w, http.StatusOK, models.LoginResponse{Token: token})
+	h.responder.WithJSON(w, http.StatusOK, models.LoginResponse{Token: token})
 }
 
 // UpdateUserRole updates a user's role (admin-only)
@@ -120,22 +133,22 @@ func (h *UserHandler) UpdateUserRole(w http.ResponseWriter, r *http.Request) {
 
 	actorRole, ok := middleware.GetUserRole(r.Context())
 	if !ok {
-		h.respondWithError(w, http.StatusUnauthorized, "Unauthorized")
+		h.responder.WithError(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
 	var roleUpdate models.UserRoleUpdate
 	if err := json.NewDecoder(r.Body).Decode(&roleUpdate); err != nil {
 		if errors.Is(err, io.EOF) {
-			h.respondWithError(w, http.StatusBadRequest, "Request body is required")
+			h.responder.WithError(w, http.StatusBadRequest, "Request body is required")
 			return
 		}
-		h.respondWithError(w, http.StatusBadRequest, "Invalid JSON format")
+		h.responder.WithError(w, http.StatusBadRequest, "Invalid JSON format")
 		return
 	}
 
 	if err := h.validator.Validate(roleUpdate); err != nil {
-		h.respondWithError(w, http.StatusBadRequest, err.Error())
+		h.responder.WithError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -143,19 +156,19 @@ func (h *UserHandler) UpdateUserRole(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrUserNotFound):
-			h.respondWithError(w, http.StatusNotFound, "User not found")
+			h.responder.WithError(w, http.StatusNotFound, "User not found")
 		case errors.Is(err, service.ErrInsufficientRights):
-			h.respondWithError(w, http.StatusForbidden, "Only admin can update user roles")
+			h.responder.WithError(w, http.StatusForbidden, "Only admin can update user roles")
 		case errors.Is(err, service.ErrSameRole):
-			h.respondWithError(w, http.StatusBadRequest, "User already has this role")
+			h.responder.WithError(w, http.StatusBadRequest, "User already has this role")
 		default:
 			h.logger.ErrorContext(r.Context(), "Failed to update user role", "error", err, "userId", id)
-			h.respondWithError(w, http.StatusInternalServerError, "Failed to update user role")
+			h.responder.WithError(w, http.StatusInternalServerError, "Failed to update user role")
 		}
 		return
 	}
 
-	h.respondWithJSON(w, http.StatusOK, map[string]string{"message": "User role updated successfully"})
+	h.responder.WithJSON(w, http.StatusOK, map[string]string{"message": "User role updated successfully"})
 }
 
 // DeleteUser deletes a user
@@ -180,7 +193,7 @@ func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 	actorRole, roleOk := middleware.GetUserRole(r.Context())
 
 	if !userOk || !roleOk {
-		h.respondWithError(w, http.StatusUnauthorized, "Unauthorized")
+		h.responder.WithError(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
@@ -188,17 +201,17 @@ func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrUserNotFound):
-			h.respondWithError(w, http.StatusNotFound, "User not found")
+			h.responder.WithError(w, http.StatusNotFound, "User not found")
 		case errors.Is(err, service.ErrInsufficientRights):
-			h.respondWithError(w, http.StatusForbidden, "Insufficient rights to delete this user")
+			h.responder.WithError(w, http.StatusForbidden, "Insufficient rights to delete this user")
 		default:
 			h.logger.ErrorContext(r.Context(), "Failed to delete user", "error", err, "userId", id)
-			h.respondWithError(w, http.StatusInternalServerError, "Failed to delete user")
+			h.responder.WithError(w, http.StatusInternalServerError, "Failed to delete user")
 		}
 		return
 	}
 
-	h.respondWithJSON(w, http.StatusOK, map[string]string{"message": "User deleted successfully"})
+	h.responder.WithJSON(w, http.StatusOK, map[string]string{"message": "User deleted successfully"})
 }
 
 // ListUsers returns a paginated list of users
@@ -223,7 +236,7 @@ func (h *UserHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 		var err error
 		page, err = strconv.ParseInt(pageStr, 10, 64)
 		if err != nil || page < 1 {
-			h.respondWithError(w, http.StatusBadRequest, "Invalid page parameter")
+			h.responder.WithError(w, http.StatusBadRequest, "Invalid page parameter")
 			return
 		}
 	}
@@ -232,7 +245,7 @@ func (h *UserHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 		var err error
 		pageSize, err = strconv.ParseInt(pageSizeStr, 10, 64)
 		if err != nil || pageSize < 1 || pageSize > 100 {
-			h.respondWithError(w, http.StatusBadRequest, "Invalid pageSize parameter (must be between 1 and 100)")
+			h.responder.WithError(w, http.StatusBadRequest, "Invalid pageSize parameter (must be between 1 and 100)")
 			return
 		}
 	}
@@ -240,11 +253,11 @@ func (h *UserHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 	result, err := h.userService.ListUsers(r.Context(), page, pageSize)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "Failed to list users", "error", err)
-		h.respondWithError(w, http.StatusInternalServerError, "Failed to retrieve users")
+		h.responder.WithError(w, http.StatusInternalServerError, "Failed to retrieve users")
 		return
 	}
 
-	h.respondWithJSON(w, http.StatusOK, result)
+	h.responder.WithJSON(w, http.StatusOK, result)
 }
 
 // GetUser returns a single user by ID
@@ -262,22 +275,30 @@ func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	id := vars["id"]
 	if id == "" {
-		h.respondWithError(w, http.StatusBadRequest, "Missing user ID")
+		h.responder.WithError(w, http.StatusBadRequest, "Missing user ID")
 		return
 	}
 
 	user, err := h.userService.GetUserByID(r.Context(), id)
 	if err != nil {
 		if errors.Is(err, service.ErrUserNotFound) {
-			h.respondWithError(w, http.StatusNotFound, "User not found")
+			h.responder.WithError(w, http.StatusNotFound, "User not found")
 			return
 		}
 		h.logger.ErrorContext(r.Context(), "Failed to get user", "error", err, "userId", id)
-		h.respondWithError(w, http.StatusInternalServerError, "Failed to retrieve user")
+		h.responder.WithError(w, http.StatusInternalServerError, "Failed to retrieve user")
 		return
 	}
 
-	h.respondWithJSON(w, http.StatusOK, user)
+	if h.ratingService != nil {
+		rating, err := h.ratingService.GetRating(r.Context(), id)
+		if err == nil {
+			user.Rating = rating
+		} else {
+			h.logger.ErrorContext(r.Context(), "Failed to get user rating", "error", err, "userId", id)
+		}
+	}
+	h.responder.WithJSON(w, http.StatusOK, user)
 }
 
 // CreateUser creates a new user
@@ -296,30 +317,30 @@ func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	var input models.UserCreate
 	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		if errors.Is(err, io.EOF) {
-			h.respondWithError(w, http.StatusBadRequest, "Request body is required")
+			h.responder.WithError(w, http.StatusBadRequest, "Request body is required")
 			return
 		}
-		h.respondWithError(w, http.StatusBadRequest, "Invalid JSON format")
+		h.responder.WithError(w, http.StatusBadRequest, "Invalid JSON format")
 		return
 	}
 
 	if err := h.validator.Validate(input); err != nil {
-		h.respondWithError(w, http.StatusBadRequest, err.Error())
+		h.responder.WithError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	user, err := h.userService.CreateUser(r.Context(), input)
 	if err != nil {
 		if errors.Is(err, service.ErrUserAlreadyExists) {
-			h.respondWithError(w, http.StatusConflict, "Email already exists")
+			h.responder.WithError(w, http.StatusConflict, "Email already exists")
 			return
 		}
 		h.logger.ErrorContext(r.Context(), "Failed to create user", "error", err)
-		h.respondWithError(w, http.StatusInternalServerError, "Failed to create user")
+		h.responder.WithError(w, http.StatusInternalServerError, "Failed to create user")
 		return
 	}
 
-	h.respondWithJSON(w, http.StatusCreated, user)
+	h.responder.WithJSON(w, http.StatusCreated, user)
 }
 
 // UpdateUser updates a user
@@ -345,43 +366,42 @@ func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	actorRole, roleOk := middleware.GetUserRole(r.Context())
 
 	if !userOk || !roleOk {
-		h.respondWithError(w, http.StatusUnauthorized, "Unauthorized")
+		h.responder.WithError(w, http.StatusUnauthorized, "Unauthorized")
 		return
 	}
 
-	// Only admins, moderators, or the user themselves can update profiles
 	if actorRole != models.RoleAdmin && actorRole != models.RoleModerator && actorID != id {
-		h.respondWithError(w, http.StatusForbidden, "You can only update your own profile")
+		h.responder.WithError(w, http.StatusForbidden, "You can only update your own profile")
 		return
 	}
 
 	var input models.UserUpdate
 	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		if errors.Is(err, io.EOF) {
-			h.respondWithError(w, http.StatusBadRequest, "Request body is required")
+			h.responder.WithError(w, http.StatusBadRequest, "Request body is required")
 			return
 		}
-		h.respondWithError(w, http.StatusBadRequest, "Invalid JSON format")
+		h.responder.WithError(w, http.StatusBadRequest, "Invalid JSON format")
 		return
 	}
 
 	if err := h.validator.Validate(input); err != nil {
-		h.respondWithError(w, http.StatusBadRequest, err.Error())
+		h.responder.WithError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	user, err := h.userService.UpdateUser(r.Context(), id, input)
 	if err != nil {
 		if errors.Is(err, service.ErrUserNotFound) {
-			h.respondWithError(w, http.StatusNotFound, "User not found")
+			h.responder.WithError(w, http.StatusNotFound, "User not found")
 			return
 		}
 		h.logger.ErrorContext(r.Context(), "Failed to update user", "error", err, "userId", id)
-		h.respondWithError(w, http.StatusInternalServerError, "Failed to update user")
+		h.responder.WithError(w, http.StatusInternalServerError, "Failed to update user")
 		return
 	}
 
-	h.respondWithJSON(w, http.StatusOK, user)
+	h.responder.WithJSON(w, http.StatusOK, user)
 }
 
 // UpdatePassword updates a user's password
@@ -403,25 +423,24 @@ func (h *UserHandler) UpdatePassword(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	id := vars["id"]
 
-	// Only allow users to update their own password
 	actorID, ok := middleware.GetUserID(r.Context())
 	if !ok || actorID != id {
-		h.respondWithError(w, http.StatusForbidden, "You can only update your own password")
+		h.responder.WithError(w, http.StatusForbidden, "You can only update your own password")
 		return
 	}
 
 	var input models.UserPasswordUpdate
 	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		if errors.Is(err, io.EOF) {
-			h.respondWithError(w, http.StatusBadRequest, "Request body is required")
+			h.responder.WithError(w, http.StatusBadRequest, "Request body is required")
 			return
 		}
-		h.respondWithError(w, http.StatusBadRequest, "Invalid JSON format")
+		h.responder.WithError(w, http.StatusBadRequest, "Invalid JSON format")
 		return
 	}
 
 	if err := h.validator.Validate(input); err != nil {
-		h.respondWithError(w, http.StatusBadRequest, err.Error())
+		h.responder.WithError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -429,36 +448,15 @@ func (h *UserHandler) UpdatePassword(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrUserNotFound):
-			h.respondWithError(w, http.StatusNotFound, "User not found")
+			h.responder.WithError(w, http.StatusNotFound, "User not found")
 		case errors.Is(err, service.ErrInvalidCredentials):
-			h.respondWithError(w, http.StatusBadRequest, "Current password is incorrect")
+			h.responder.WithError(w, http.StatusBadRequest, "Current password is incorrect")
 		default:
 			h.logger.ErrorContext(r.Context(), "Failed to update password", "error", err, "userId", id)
-			h.respondWithError(w, http.StatusInternalServerError, "Failed to update password")
+			h.responder.WithError(w, http.StatusInternalServerError, "Failed to update password")
 		}
 		return
 	}
 
-	h.respondWithJSON(w, http.StatusOK, map[string]string{"message": "Password updated successfully"})
-}
-
-func (h *UserHandler) respondWithJSON(w http.ResponseWriter, code int, payload interface{}) {
-	response, err := json.Marshal(payload)
-	if err != nil {
-		h.logger.ErrorContext(context.Background(), "Failed to marshal JSON response", "error", err)
-		w.WriteHeader(http.StatusInternalServerError)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	_, err = w.Write(response)
-	if err != nil {
-		h.logger.ErrorContext(context.Background(), "Failed to write response", "error", err)
-		return
-	}
-}
-
-func (h *UserHandler) respondWithError(w http.ResponseWriter, code int, message string) {
-	h.respondWithJSON(w, code, map[string]string{"error": message})
+	h.responder.WithJSON(w, http.StatusOK, map[string]string{"message": "Password updated successfully"})
 }

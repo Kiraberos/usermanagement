@@ -24,6 +24,7 @@ type User struct {
 	CreatedAt time.Time          `json:"createdAt" bson:"created_at"`
 	UpdatedAt time.Time          `json:"updatedAt" bson:"updated_at"`
 	DeletedAt *time.Time         `json:"deletedAt,omitempty" bson:"deleted_at,omitempty"`
+	Rating    int                `json:"rating,omitempty" bson:"-"` // Rating is calculated on demand and not stored in the database
 }
 
 type UserCreate struct {

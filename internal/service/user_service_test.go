@@ -186,7 +186,6 @@ func TestUserService_Login(t *testing.T) {
 	expectedToken := "jwt.token.example"
 
 	t.Run("Successful login", func(t *testing.T) {
-		// Setup user with correct password
 		user := &models.User{
 			ID:        userID,
 			Email:     email,
@@ -198,10 +197,8 @@ func TestUserService_Login(t *testing.T) {
 			UpdatedAt: time.Now(),
 		}
 
-		// Mock repository to return the user
 		mockRepo.On("GetByEmail", mock.Anything, email).Return(user, nil).Once()
 
-		// Mock JWT service to generate a token
 		mockJWTService.On("GenerateToken", userID.Hex(), email, models.RoleUser).Return(expectedToken, nil).Once()
 
 		token, err := userService.Login(context.Background(), email, password)

@@ -41,6 +41,9 @@ func (r *MongoUserRepository) Create(ctx context.Context, user *models.User) err
 
 	result, err := r.collection.InsertOne(ctx, user)
 	if err != nil {
+		if mongo.IsDuplicateKeyError(err) {
+			return ErrEmailAlreadyExists
+		}
 		return err
 	}
 

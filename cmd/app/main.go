@@ -58,13 +58,24 @@ func main() {
 
 	jwtService := jwt.New(cfg.JWT.Secret, cfg.JWT.TTL)
 
-	userRepo := repository.NewMongoUserRepository(mongodb.Database, cfg.Database.CollectionUsers)
+	userRepo := repository.NewMongoUserRepository(
+		mongodb.Database,
+		cfg.Database.CollectionUsers)
+
+	voteRepo := repository.NewMongoVoteRepository(
+		mongodb.Database,
+		cfg.Database.CollectionVotes,
+	)
 
 	userService := service.NewUserService(userRepo, logger, jwtService)
 
-	userHandler := api.NewUserHandler(userService, logger)
+	voteService := service.NewVoteService(voteRepo, userRepo, logger)
 
-	r := router.New(userHandler, jwtService, logger)
+	userHandler := api.NewUserHandler(userService, logger).WithRatingService(voteService)
+
+	voteHandler := api.NewVoteHandler(voteService, logger)
+
+	r := router.New(userHandler, voteHandler, jwtService, logger)
 
 	admin.InitializeAdminFromConfig(ctx, cfg, userService, logger)
 

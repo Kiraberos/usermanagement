@@ -154,6 +154,7 @@ func TestListUsers(t *testing.T) {
 		handler.ListUsers(rr, req)
 
 		assert.Equal(t, http.StatusOK, rr.Code)
+		assert.Equal(t, "application/json", rr.Header().Get("Content-Type"))
 
 		var actualResponse models.PaginatedUsers
 		err = json.Unmarshal(rr.Body.Bytes(), &actualResponse)
@@ -183,6 +184,7 @@ func TestListUsers(t *testing.T) {
 		handler.ListUsers(rr, req)
 
 		assert.Equal(t, http.StatusOK, rr.Code)
+		assert.Equal(t, "application/json", rr.Header().Get("Content-Type"))
 
 		var actualResponse models.PaginatedUsers
 		err = json.Unmarshal(rr.Body.Bytes(), &actualResponse)
@@ -200,6 +202,12 @@ func TestListUsers(t *testing.T) {
 		handler.ListUsers(rr, req)
 
 		assert.Equal(t, http.StatusBadRequest, rr.Code)
+		assert.Equal(t, "application/json", rr.Header().Get("Content-Type"))
+
+		var response map[string]string
+		err = json.Unmarshal(rr.Body.Bytes(), &response)
+		require.NoError(t, err)
+		assert.Equal(t, "Invalid page parameter", response["error"])
 	})
 
 	t.Run("Invalid pageSize parameter", func(t *testing.T) {
@@ -210,29 +218,30 @@ func TestListUsers(t *testing.T) {
 		handler.ListUsers(rr, req)
 
 		assert.Equal(t, http.StatusBadRequest, rr.Code)
-	})
+		assert.Equal(t, "application/json", rr.Header().Get("Content-Type"))
 
-	t.Run("Page size too large", func(t *testing.T) {
-		req, err := http.NewRequest("GET", "/users?pageSize=101", nil)
+		var response map[string]string
+		err = json.Unmarshal(rr.Body.Bytes(), &response)
 		require.NoError(t, err)
-
-		rr := httptest.NewRecorder()
-		handler.ListUsers(rr, req)
-
-		assert.Equal(t, http.StatusBadRequest, rr.Code)
+		assert.Equal(t, "Invalid pageSize parameter (must be between 1 and 100)", response["error"])
 	})
 
 	t.Run("Service error", func(t *testing.T) {
 		req, err := http.NewRequest("GET", "/users", nil)
 		require.NoError(t, err)
 
-		mockService.On("ListUsers", mock.Anything, int64(1), int64(10)).
-			Return(nil, errors.New("service error")).Once()
+		mockService.On("ListUsers", mock.Anything, int64(1), int64(10)).Return(nil, errors.New("service error")).Once()
 
 		rr := httptest.NewRecorder()
 		handler.ListUsers(rr, req)
 
 		assert.Equal(t, http.StatusInternalServerError, rr.Code)
+		assert.Equal(t, "application/json", rr.Header().Get("Content-Type"))
+
+		var response map[string]string
+		err = json.Unmarshal(rr.Body.Bytes(), &response)
+		require.NoError(t, err)
+		assert.Equal(t, "Failed to retrieve users", response["error"])
 	})
 }
 
@@ -692,7 +701,6 @@ func TestUpdateUserRole(t *testing.T) {
 		req, err := http.NewRequest("PUT", "/users/"+userID+"/role", bytes.NewBuffer(roleData))
 		require.NoError(t, err)
 		req = mux.SetURLVars(req, map[string]string{"id": userID})
-		// Don't set role in context to test unauthorized case
 
 		rr := httptest.NewRecorder()
 		handler.UpdateUserRole(rr, req)

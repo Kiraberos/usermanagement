@@ -54,6 +54,9 @@ definitions:
         type: string
       lastName:
         type: string
+      rating:
+        description: Rating is calculated on demand and not stored in the database
+        type: integer
       role:
         allOf:
           - $ref: '#/definitions/task-4_1-user-management_internal_models.Role'
@@ -119,6 +122,25 @@ definitions:
       - firstName
       - lastName
     type: object
+  task-4_1-user-management_internal_models.VoteRequest:
+    properties:
+      vote:
+        allOf:
+          - $ref: '#/definitions/task-4_1-user-management_internal_models.VoteValue'
+        enum:
+          - -1
+          - 1
+    required:
+      - vote
+    type: object
+  task-4_1-user-management_internal_models.VoteValue:
+    enum:
+      - -1
+      - 1
+    type: integer
+    x-enum-varnames:
+      - Downvote
+      - Upvote
 info:
   contact: { }
   description: REST API for user management with MongoDB backend
@@ -485,6 +507,121 @@ paths:
       security:
         - BearerAuth: [ ]
       summary: Update user role
+      tags:
+        - users
+  /users/{id}/vote:
+    delete:
+      consumes:
+        - application/json
+      description: Remove your vote from another user's profile
+      parameters:
+        - description: User ID
+          in: path
+          name: id
+          required: true
+          type: string
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: Vote withdrawn successfully
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Vote not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+        - BearerAuth: [ ]
+      summary: Withdraw vote from a user profile
+      tags:
+        - users
+    post:
+      consumes:
+        - application/json
+      description: Vote +1 or -1 on another user's profile
+      parameters:
+        - description: User ID
+          in: path
+          name: id
+          required: true
+          type: string
+        - description: Vote value (1 or -1)
+          in: body
+          name: vote
+          required: true
+          schema:
+            $ref: '#/definitions/task-4_1-user-management_internal_models.VoteRequest'
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: Vote successful
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden (self-vote)
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: User not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Cannot vote for yourself
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "429":
+          description: Rate limited
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+        - BearerAuth: [ ]
+      summary: Vote on a user profile
       tags:
         - users
 schemes:

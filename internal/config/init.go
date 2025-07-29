@@ -26,6 +26,7 @@ type DatabaseConfig struct {
 	URI             string `env:"MONGO_URI" default:"mongodb://root:root@localhost:27017"`
 	Name            string `env:"MONGO_DB_NAME" default:"user_management"`
 	CollectionUsers string `env:"MONGO_COLLECTION_USERS" default:"users"`
+	CollectionVotes string `env:"MONGO_COLLECTION_VOTES" default:"votes"`
 }
 
 type JWTConfig struct {

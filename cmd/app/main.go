@@ -8,8 +8,10 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
-	loggerSetup "task-4.1-user-management/internal/logger"
+	"task-4.1-user-management/pkg/cache"
 	"time"
+
+	loggerSetup "task-4.1-user-management/internal/logger"
 
 	_ "task-4.1-user-management/docs"
 	"task-4.1-user-management/internal/admin"
@@ -56,6 +58,17 @@ func main() {
 	}()
 	logger.Info("Connected to MongoDB")
 
+	redisClient, err := cache.NewRedisClient(cfg.Redis, logger)
+	if err != nil {
+		logger.Error("Failed to connect to Redis", "error", err)
+		os.Exit(1)
+	}
+	defer func() {
+		if err := redisClient.Close(); err != nil {
+			logger.Error("Failed to close Redis connection", "error", err)
+		}
+	}()
+
 	jwtService := jwt.New(cfg.JWT.Secret, cfg.JWT.TTL)
 
 	userRepo := repository.NewMongoUserRepository(
@@ -67,15 +80,15 @@ func main() {
 		cfg.Database.CollectionVotes,
 	)
 
-	userService := service.NewUserService(userRepo, logger, jwtService)
+	userService := service.NewUserService(userRepo, logger, jwtService).WithCacheService(redisClient)
 
-	voteService := service.NewVoteService(voteRepo, userRepo, logger)
+	voteService := service.NewVoteService(voteRepo, userRepo, logger).WithCacheService(redisClient)
 
 	userHandler := api.NewUserHandler(userService, logger).WithRatingService(voteService)
 
 	voteHandler := api.NewVoteHandler(voteService, logger)
 
-	r := router.New(userHandler, voteHandler, jwtService, logger)
+	r := router.New(userHandler, voteHandler, jwtService, redisClient, logger)
 
 	admin.InitializeAdminFromConfig(ctx, cfg, userService, logger)
 

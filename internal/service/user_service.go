@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 
+	"task-4.1-user-management/internal/middleware"
 	"task-4.1-user-management/internal/models"
 	"task-4.1-user-management/internal/repository"
 	"task-4.1-user-management/pkg/hasher"
@@ -33,18 +34,29 @@ type JWTService interface {
 	GenerateToken(userID, email string, role models.Role) (string, error)
 }
 
+type UserCacheService interface {
+	middleware.CacheService
+}
+
 type UserService struct {
-	repo       UserRepository
-	logger     *slog.Logger
-	jwtService JWTService
+	repo         UserRepository
+	logger       *slog.Logger
+	jwtService   JWTService
+	cacheService UserCacheService
 }
 
 func NewUserService(repo UserRepository, logger *slog.Logger, jwtService JWTService) *UserService {
 	return &UserService{
-		repo:       repo,
-		logger:     logger,
-		jwtService: jwtService,
+		repo:         repo,
+		logger:       logger,
+		jwtService:   jwtService,
+		cacheService: nil,
 	}
+}
+
+func (s *UserService) WithCacheService(cacheService UserCacheService) *UserService {
+	s.cacheService = cacheService
+	return s
 }
 
 type AdminConfig struct {
@@ -125,6 +137,11 @@ func (s *UserService) UpdateUserRole(ctx context.Context, id string, role models
 	}
 
 	s.logger.InfoContext(ctx, "User role updated", "userId", id, "oldRole", user.Role, "newRole", role)
+
+	if s.cacheService != nil {
+		middleware.InvalidateUserCache(s.cacheService, id, s.logger)
+	}
+
 	return nil
 }
 
@@ -190,6 +207,11 @@ func (s *UserService) UpdateUser(ctx context.Context, id string, input models.Us
 	}
 
 	s.logger.InfoContext(ctx, "User updated", "userId", id)
+
+	if s.cacheService != nil {
+		middleware.InvalidateUserCache(s.cacheService, id, s.logger)
+	}
+
 	return user, nil
 }
 
@@ -224,6 +246,11 @@ func (s *UserService) DeleteUser(ctx context.Context, id string, actorID string,
 	}
 
 	s.logger.InfoContext(ctx, "User deleted", "userId", id, "by", actorID, "actorRole", actorRole)
+
+	if s.cacheService != nil {
+		middleware.InvalidateUserCache(s.cacheService, id, s.logger)
+	}
+
 	return nil
 }
 

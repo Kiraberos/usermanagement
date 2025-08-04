@@ -9,16 +9,20 @@ services:
     restart: unless-stopped
     ports:
       - "${SERVER_PORT:-8080}:8080"
+    env_file:
+      - ./.env
     environment:
       - MONGO_URI=mongodb://${MONGO_USER:-root}:${MONGO_PASSWORD:-root}@mongo:27017
       - MONGO_DB_NAME=${MONGO_DB_NAME:-user_management}
       - MONGO_COLLECTION_USERS=${MONGO_COLLECTION_USERS:-users}
+      - REDIS_DB=${REDIS_DB:-0}
       - SERVER_PORT=${SERVER_PORT:-8080}
       - SERVER_READ_TIMEOUT=${SERVER_READ_TIMEOUT:-10s}
       - SERVER_WRITE_TIMEOUT=${SERVER_WRITE_TIMEOUT:-10s}
       - LOG_LEVEL=${LOG_LEVEL:-info}
     depends_on:
       - mongo
+      - redis
     networks:
       - user-management-network
 
@@ -36,8 +40,28 @@ services:
     networks:
       - user-management-network
 
+  redis:
+    image: redis:7.2-alpine
+    container_name: user-management-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: redis-server --requirepass redis --loglevel verbose
+    volumes:
+      - redis-data:/data
+    networks:
+      - user-management-network
+    environment:
+      REDIS_PASSWORD: redis
+    healthcheck:
+      test: [ "CMD", "redis-cli", "-a", "redis", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+
 volumes:
   mongodb-data:
+  redis-data:
 
 networks:
   user-management-network:

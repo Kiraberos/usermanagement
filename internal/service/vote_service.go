@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"task-4.1-user-management/internal/middleware"
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
@@ -28,17 +29,28 @@ type VoteRepository interface {
 }
 
 type VoteService struct {
-	voteRepo VoteRepository
-	userRepo UserRepository
-	logger   *slog.Logger
+	voteRepo     VoteRepository
+	userRepo     UserRepository
+	logger       *slog.Logger
+	cacheService VoteCacheService
+}
+
+type VoteCacheService interface {
+	middleware.CacheService
 }
 
 func NewVoteService(voteRepo VoteRepository, userRepo UserRepository, logger *slog.Logger) *VoteService {
 	return &VoteService{
-		voteRepo: voteRepo,
-		userRepo: userRepo,
-		logger:   logger,
+		voteRepo:     voteRepo,
+		userRepo:     userRepo,
+		logger:       logger,
+		cacheService: nil,
 	}
+}
+
+func (s *VoteService) WithCacheService(cacheService VoteCacheService) *VoteService {
+	s.cacheService = cacheService
+	return s
 }
 
 func (s *VoteService) Vote(ctx context.Context, userID string, targetID string, value models.VoteValue) error {
@@ -110,6 +122,10 @@ func (s *VoteService) Vote(ctx context.Context, userID string, targetID string, 
 		}
 	}
 
+	if s.cacheService != nil {
+		middleware.InvalidateUserCache(s.cacheService, targetID, s.logger)
+	}
+
 	s.logger.InfoContext(ctx, "Vote operation successful",
 		"userID", userID,
 		"targetID", targetID,
@@ -138,6 +154,10 @@ func (s *VoteService) Withdraw(ctx context.Context, userID string, targetID stri
 		}
 		s.logger.ErrorContext(ctx, "Failed to withdraw vote", "error", err)
 		return err
+	}
+
+	if s.cacheService != nil {
+		middleware.InvalidateUserCache(s.cacheService, targetID, s.logger)
 	}
 
 	s.logger.InfoContext(ctx, "Vote withdrawn successfully", "userID", userID, "targetID", targetID)

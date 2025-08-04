@@ -1,8 +1,9 @@
 package config
 
 import (
-	"task-4.1-user-management/internal/logger"
 	"time"
+
+	"task-4.1-user-management/internal/logger"
 
 	"github.com/caarlos0/env/v11"
 	"github.com/joho/godotenv"
@@ -11,6 +12,7 @@ import (
 type Config struct {
 	Server   ServerConfig
 	Database DatabaseConfig
+	Redis    RedisConfig
 	Logger   logger.Config
 	JWT      JWTConfig
 	Admin    AdminConfig
@@ -27,6 +29,13 @@ type DatabaseConfig struct {
 	Name            string `env:"MONGO_DB_NAME" default:"user_management"`
 	CollectionUsers string `env:"MONGO_COLLECTION_USERS" default:"users"`
 	CollectionVotes string `env:"MONGO_COLLECTION_VOTES" default:"votes"`
+}
+
+type RedisConfig struct {
+	Addr     string `env:"REDIS_ADDR" default:"localhost:6379"`
+	Username string `env:"REDIS_USERNAME" default:"redis"`
+	Password string `env:"REDIS_PASSWORD" default:"redis"`
+	DB       int    `env:"REDIS_DB" default:"0"`
 }
 
 type JWTConfig struct {
@@ -51,6 +60,10 @@ func Load() (*Config, error) {
 	}
 
 	if err := env.Parse(&cfg.Database); err != nil {
+		return nil, err
+	}
+
+	if err := env.Parse(&cfg.Redis); err != nil {
 		return nil, err
 	}
 

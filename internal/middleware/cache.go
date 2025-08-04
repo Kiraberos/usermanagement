@@ -62,27 +62,6 @@ func CacheMiddleware(cacheService CacheService, logger *slog.Logger) func(http.H
 
 			cacheKey := id
 
-			cachedData, err := cacheService.Get(r.Context(), cacheKey)
-			if err != nil {
-				logger.Error("Cache get error", "key", cacheKey, "error", err)
-				next.ServeHTTP(w, r)
-				return
-			}
-
-			if cachedData != "" {
-				logger.Debug("Cache hit", "key", cacheKey)
-				w.Header().Set("Content-Type", "application/json")
-				w.Header().Set("X-Cache-Status", "HIT")
-				_, err := w.Write([]byte(cachedData))
-				if err != nil {
-					return
-				}
-				logger.InfoContext(r.Context(), "Response served from cache", "key", cacheKey)
-				return
-			}
-
-			logger.Debug("Cache miss", "key", cacheKey)
-
 			rw := newResponseWriter(w)
 
 			next.ServeHTTP(rw, r)

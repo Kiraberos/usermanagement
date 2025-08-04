@@ -2,8 +2,10 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
+	"strconv"
 	"task-4.1-user-management/internal/middleware"
 	"time"
 
@@ -169,6 +171,26 @@ func (s *VoteService) GetRating(ctx context.Context, targetID string) (int, erro
 	if err != nil {
 		s.logger.ErrorContext(ctx, "Failed to parse target user ID", "error", err, "targetID", targetID)
 		return 0, err
+	}
+
+	cacheKey := targetID
+	cachedRating, err := s.cacheService.Get(ctx, cacheKey)
+	if err == nil && cachedRating != "" {
+		// First try direct integer conversion
+		rating, err := strconv.Atoi(cachedRating)
+		if err == nil {
+			s.logger.InfoContext(ctx, "Vote rating from cache", "rating", rating, "targetID", targetID)
+			return rating, nil
+		}
+
+		var userData struct {
+			Rating int `json:"rating"`
+		}
+		if jsonErr := json.Unmarshal([]byte(cachedRating), &userData); jsonErr == nil {
+			s.logger.InfoContext(ctx, "Vote rating from cached user object", "rating", userData.Rating, "targetID", targetID)
+			return userData.Rating, nil
+		}
+		s.logger.WarnContext(ctx, "Failed to parse cached rating", "error", err, "targetID", targetID)
 	}
 
 	_, err = s.userRepo.GetByID(ctx, targetID)

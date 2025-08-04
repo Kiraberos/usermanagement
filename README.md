@@ -12,6 +12,7 @@ updating, and deleting user profiles with JWT-based authentication and role-base
 - CRUD operations with REST API
 - User reputation voting system with upvotes and downvotes
 - MongoDB as the database backend
+- Redis for caching user ratings and optimizing performance
 - Pagination for user listings
 - Comprehensive test coverage
 - Docker and docker-compose setup
@@ -21,8 +22,28 @@ updating, and deleting user profiles with JWT-based authentication and role-base
 
 - Go 1.24 or later
 - MongoDB 7.0 or later (or Docker for containerized setup)
+- Redis 7.0 or later (or Docker for containerized setup)
 - Docker and docker-compose (for containerized setup)
 - Make (optional, for simplified commands)
+
+## System Architecture
+
+The application implements a multi-tier architecture:
+
+- REST API layer with JWT authentication
+- Service layer with business logic
+- Repository layer for data persistence
+- Cache layer using Redis for performance optimization
+- MongoDB for primary data storage
+
+### Caching Strategy
+
+The application uses Redis to cache frequently accessed data:
+
+- User ratings are cached with a TTL of 1 minute
+- Cache is automatically invalidated when user data changes
+- Cache-aside pattern with read-through caching
+- Graceful fallback to database on cache misses
 
 ## Getting Started
 

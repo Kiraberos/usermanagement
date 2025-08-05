@@ -5,6 +5,9 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"sort"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -55,13 +58,51 @@ func newResponseWriter(w http.ResponseWriter) *responseWriter {
 }
 
 func (rw *responseWriter) Write(b []byte) (int, error) {
-	rw.body.Write(b)
-	return rw.ResponseWriter.Write(b)
+	return rw.body.Write(b)
 }
 
 func (rw *responseWriter) WriteHeader(statusCode int) {
 	rw.statusCode = statusCode
-	rw.ResponseWriter.WriteHeader(statusCode)
+}
+
+func (rw *responseWriter) Header() http.Header {
+	return rw.ResponseWriter.Header()
+}
+
+func (rw *responseWriter) Flush() {
+	body := rw.body.Bytes()
+
+	h := rw.ResponseWriter.Header()
+
+	h.Set("Content-Type", "application/json")
+	h.Set("Cache-Control", "public,max-age=60")
+	h.Set("Content-Length", strconv.Itoa(len(body)))
+	h.Set("Date", time.Now().UTC().Format(http.TimeFormat))
+	h.Set("X-Cache-Status", "MISS")
+
+	rw.ResponseWriter.WriteHeader(rw.statusCode)
+
+	if len(body) > 0 {
+		_, err := rw.ResponseWriter.Write(body)
+		if err != nil {
+			return
+		}
+	}
+}
+
+func generateCacheKey(r *http.Request) string {
+	key := r.URL.Path
+	query := r.URL.Query()
+	if len(query) > 0 {
+		params := make([]string, 0, len(query))
+		for k, v := range query {
+			sort.Strings(v)
+			params = append(params, k+"="+strings.Join(v, ","))
+		}
+		sort.Strings(params)
+		key += "?" + strings.Join(params, "&")
+	}
+	return key
 }
 
 func CacheMiddlewareWithConfig(cacheService CacheService, config CacheConfig, logger *slog.Logger) func(http.Handler) http.Handler {
@@ -77,50 +118,48 @@ func CacheMiddlewareWithConfig(cacheService CacheService, config CacheConfig, lo
 				return
 			}
 
-			vars := mux.Vars(r)
-			id := vars["id"]
-			if id == "" {
-				logger.InfoContext(r.Context(), "No ID in request", "path", r.URL.Path)
-			}
-			logger.DebugContext(r.Context(), "Cache ID", "id", id)
-
-			cacheKey := id
-			if cacheKey == "" {
-				logger.DebugContext(r.Context(), "No cache key generated, skipping cache", "path", r.URL.Path)
-				next.ServeHTTP(w, r)
-				return
-			}
-
-			logger.DebugContext(r.Context(), "Cache key generated", "key", cacheKey)
+			cacheKey := generateCacheKey(r)
+			logger.InfoContext(r.Context(), "Cache key generated", "key", cacheKey)
 
 			cachedResponse, err := cacheService.Get(r.Context(), cacheKey)
+			logger.InfoContext(r.Context(), "Cache lookup result", "key", cacheKey, "error", err, "hasData", cachedResponse != "", "dataLength", len(cachedResponse))
+
 			if err == nil && cachedResponse != "" {
-				logger.DebugContext(r.Context(), "Cache hit", "key", cacheKey)
-				w.Header().Set("Content-Type", "application/json")
-				w.Header().Set("X-Cache-Status", "HIT")
+				logger.InfoContext(r.Context(), "Cache hit - serving from cache", "key", cacheKey, "dataSize", len(cachedResponse))
+				headers := w.Header()
+				headers.Set("Content-Type", "application/json")
+				headers.Set("Cache-Control", "public,max-age=60")
+				headers.Set("Content-Length", strconv.Itoa(len(cachedResponse)))
+				headers.Set("Date", time.Now().UTC().Format(http.TimeFormat))
+				headers.Set("X-Cache-Status", "HIT")
+
 				w.WriteHeader(http.StatusOK)
 				_, err := w.Write([]byte(cachedResponse))
 				if err != nil {
+					logger.Error("Cache write error", "key", cacheKey, "error", err)
 					return
 				}
 				return
 			}
 
-			logger.DebugContext(r.Context(), "Cache miss", "key", cacheKey, "error", err)
-
+			logger.InfoContext(r.Context(), "Cache miss", "key", cacheKey)
 			rw := newResponseWriter(w)
 
 			next.ServeHTTP(rw, r)
 
 			if rw.statusCode >= 200 && rw.statusCode < 300 && rw.body.Len() > 0 {
-				if err := cacheService.Set(r.Context(), cacheKey, rw.body.String(), config.Duration); err != nil {
-					logger.ErrorContext(r.Context(), "Failed to cache response", "key", cacheKey, "error", err)
+				responseBody := rw.body.String()
+				logger.InfoContext(r.Context(), "Attempting to cache response", "key", cacheKey, "statusCode", rw.statusCode, "bodyLength", len(responseBody), "duration", config.Duration)
+				if err := cacheService.Set(r.Context(), cacheKey, responseBody, config.Duration); err != nil {
+					logger.Error("Failed to cache response", "key", cacheKey, "error", err)
 				} else {
-					logger.DebugContext(r.Context(), "Response cached", "key", cacheKey, "duration", config.Duration)
+					logger.InfoContext(r.Context(), "Response cached successfully", "key", cacheKey, "duration", config.Duration)
 				}
+			} else {
+				logger.InfoContext(r.Context(), "Not caching response", "key", cacheKey, "statusCode", rw.statusCode, "bodyLength", rw.body.Len())
 			}
 
-			rw.Header().Set("X-Cache-Status", "MISS")
+			rw.Flush()
 		})
 	}
 }
@@ -129,10 +168,20 @@ func InvalidateUserCache(cacheService CacheService, userID string, logger *slog.
 	ctx := context.Background()
 
 	if err := cacheService.Delete(ctx, userID); err != nil {
-		logger.Error("Failed to invalidate cache", "key", userID, "error", err)
-	} else {
-		logger.Debug("Cache invalidated", "key", userID)
+		logger.Error("Failed to invalidate user cache", "key", userID, "error", err)
 	}
+
+	ratingKey := "rating:" + userID
+	if err := cacheService.Delete(ctx, ratingKey); err != nil {
+		logger.Error("Failed to invalidate rating cache", "key", ratingKey, "error", err)
+	}
+
+	listKey := "/users*"
+	if err := cacheService.Delete(ctx, listKey); err != nil {
+		logger.Error("Failed to invalidate user lists cache", "key", listKey, "error", err)
+	}
+
+	logger.Debug("Cache invalidated", "userId", userID)
 }
 
 func (rc *RouteCache) RegisterCachedRoute(r *mux.Router, route RouteConfig) *mux.Route {

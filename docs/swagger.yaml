@@ -1,6 +1,6 @@
 basePath: /api
 definitions:
-  models.LoginRequest:
+  task-4_1-user-management_internal_models.LoginRequest:
     properties:
       email:
         type: string
@@ -10,12 +10,12 @@ definitions:
       - email
       - password
     type: object
-  models.LoginResponse:
+  task-4_1-user-management_internal_models.LoginResponse:
     properties:
       token:
         type: string
     type: object
-  models.PaginatedUsers:
+  task-4_1-user-management_internal_models.PaginatedUsers:
     properties:
       page:
         type: integer
@@ -27,10 +27,10 @@ definitions:
         type: integer
       users:
         items:
-          $ref: '#/definitions/models.User'
+          $ref: '#/definitions/task-4_1-user-management_internal_models.User'
         type: array
     type: object
-  models.Role:
+  task-4_1-user-management_internal_models.Role:
     enum:
       - user
       - moderator
@@ -40,7 +40,7 @@ definitions:
       - RoleUser
       - RoleModerator
       - RoleAdmin
-  models.User:
+  task-4_1-user-management_internal_models.User:
     properties:
       createdAt:
         type: string
@@ -59,7 +59,7 @@ definitions:
         type: integer
       role:
         allOf:
-          - $ref: '#/definitions/models.Role'
+          - $ref: '#/definitions/task-4_1-user-management_internal_models.Role'
         enum:
           - user
           - moderator
@@ -72,7 +72,7 @@ definitions:
       - lastName
       - role
     type: object
-  models.UserCreate:
+  task-4_1-user-management_internal_models.UserCreate:
     properties:
       email:
         type: string
@@ -89,7 +89,7 @@ definitions:
       - lastName
       - password
     type: object
-  models.UserPasswordUpdate:
+  task-4_1-user-management_internal_models.UserPasswordUpdate:
     properties:
       currentPassword:
         type: string
@@ -100,11 +100,11 @@ definitions:
       - currentPassword
       - newPassword
     type: object
-  models.UserRoleUpdate:
+  task-4_1-user-management_internal_models.UserRoleUpdate:
     properties:
       role:
         allOf:
-          - $ref: '#/definitions/models.Role'
+          - $ref: '#/definitions/task-4_1-user-management_internal_models.Role'
         enum:
           - user
           - moderator
@@ -112,7 +112,7 @@ definitions:
     required:
       - role
     type: object
-  models.UserUpdate:
+  task-4_1-user-management_internal_models.UserUpdate:
     properties:
       firstName:
         type: string
@@ -122,18 +122,18 @@ definitions:
       - firstName
       - lastName
     type: object
-  models.VoteRequest:
+  task-4_1-user-management_internal_models.VoteRequest:
     properties:
       vote:
         allOf:
-          - $ref: '#/definitions/models.VoteValue'
+          - $ref: '#/definitions/task-4_1-user-management_internal_models.VoteValue'
         enum:
           - -1
           - 1
     required:
       - vote
     type: object
-  models.VoteValue:
+  task-4_1-user-management_internal_models.VoteValue:
     enum:
       - -1
       - 1
@@ -158,14 +158,14 @@ paths:
           name: credentials
           required: true
           schema:
-            $ref: '#/definitions/models.LoginRequest'
+            $ref: '#/definitions/task-4_1-user-management_internal_models.LoginRequest'
       produces:
         - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/models.LoginResponse'
+            $ref: '#/definitions/task-4_1-user-management_internal_models.LoginResponse'
         "400":
           description: Bad request
           schema:
@@ -211,7 +211,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/models.PaginatedUsers'
+            $ref: '#/definitions/task-4_1-user-management_internal_models.PaginatedUsers'
         "500":
           description: error message
           schema:
@@ -231,14 +231,14 @@ paths:
           name: user
           required: true
           schema:
-            $ref: '#/definitions/models.UserCreate'
+            $ref: '#/definitions/task-4_1-user-management_internal_models.UserCreate'
       produces:
         - application/json
       responses:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/models.User'
+            $ref: '#/definitions/task-4_1-user-management_internal_models.User'
         "400":
           description: Bad request
           schema:
@@ -325,7 +325,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/models.User'
+            $ref: '#/definitions/task-4_1-user-management_internal_models.User'
         "404":
           description: User not found
           schema:
@@ -356,14 +356,14 @@ paths:
           name: user
           required: true
           schema:
-            $ref: '#/definitions/models.UserUpdate'
+            $ref: '#/definitions/task-4_1-user-management_internal_models.UserUpdate'
       produces:
         - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/models.User'
+            $ref: '#/definitions/task-4_1-user-management_internal_models.User'
         "400":
           description: Bad request
           schema:
@@ -409,7 +409,7 @@ paths:
           name: password
           required: true
           schema:
-            $ref: '#/definitions/models.UserPasswordUpdate'
+            $ref: '#/definitions/task-4_1-user-management_internal_models.UserPasswordUpdate'
       produces:
         - application/json
       responses:
@@ -464,7 +464,7 @@ paths:
           name: role
           required: true
           schema:
-            $ref: '#/definitions/models.UserRoleUpdate'
+            $ref: '#/definitions/task-4_1-user-management_internal_models.UserRoleUpdate'
       produces:
         - application/json
       responses:
@@ -567,7 +567,7 @@ paths:
           name: vote
           required: true
           schema:
-            $ref: '#/definitions/models.VoteRequest'
+            $ref: '#/definitions/task-4_1-user-management_internal_models.VoteRequest'
       produces:
         - application/json
       responses:

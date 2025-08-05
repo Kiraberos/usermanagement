@@ -40,14 +40,17 @@ func NewRedisClient(cfg config.RedisConfig, logger *slog.Logger) (*RedisClient, 
 }
 
 func (r *RedisClient) Get(ctx context.Context, key string) (string, error) {
+	r.logger.Info("Redis GET operation", "key", key)
 	result, err := r.client.Get(ctx, key).Result()
 	if err != nil {
 		if errors.Is(err, redis.Nil) {
+			r.logger.Info("Redis cache miss", "key", key)
 			return "", nil // Cache miss
 		}
 		r.logger.Error("Failed to get from Redis", "key", key, "error", err)
 		return "", err
 	}
+	r.logger.Info("Redis cache hit", "key", key, "size", len(result))
 	return result, nil
 }
 
@@ -65,19 +68,26 @@ func (r *RedisClient) Set(ctx context.Context, key string, value interface{}, ex
 		data = string(jsonData)
 	}
 
+	r.logger.Info("Redis SET operation", "key", key, "expiration", expiration, "dataSize", len(data))
 	err := r.client.Set(ctx, key, data, expiration).Err()
 	if err != nil {
 		r.logger.Error("Failed to set in Redis", "key", key, "error", err)
 		return err
 	}
+	r.logger.Info("Redis data cached successfully", "key", key, "expiration", expiration, "size", len(data))
 	return nil
 }
 
 func (r *RedisClient) Delete(ctx context.Context, key string) error {
-	err := r.client.Del(ctx, key).Err()
+	result, err := r.client.Del(ctx, key).Result()
 	if err != nil {
 		r.logger.Error("Failed to delete from Redis", "key", key, "error", err)
 		return err
+	}
+	if result > 0 {
+		r.logger.Debug("Cache key deleted", "key", key)
+	} else {
+		r.logger.Debug("Cache key not found for deletion", "key", key)
 	}
 	return nil
 }

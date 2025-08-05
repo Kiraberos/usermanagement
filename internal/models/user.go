@@ -69,3 +69,47 @@ type PaginationParams struct {
 	Page     int64
 	PageSize int64
 }
+
+type CacheableUser struct {
+	ID        primitive.ObjectID `json:"id"`
+	FirstName string             `json:"firstName"`
+	LastName  string             `json:"lastName"`
+	Role      Role               `json:"role"`
+	CreatedAt time.Time          `json:"createdAt"`
+	UpdatedAt time.Time          `json:"updatedAt"`
+	Rating    int                `json:"rating,omitempty"`
+}
+
+func (u *User) ToCacheable() *CacheableUser {
+	return &CacheableUser{
+		ID:        u.ID,
+		FirstName: u.FirstName,
+		LastName:  u.LastName,
+		Role:      u.Role,
+		CreatedAt: u.CreatedAt,
+		UpdatedAt: u.UpdatedAt,
+		Rating:    u.Rating,
+	}
+}
+
+type CacheableUsersList struct {
+	Users      []CacheableUser `json:"users"`
+	TotalCount int64           `json:"totalCount"`
+	Page       int64           `json:"page"`
+	PageSize   int64           `json:"pageSize"`
+	TotalPages int64           `json:"totalPages"`
+}
+
+func (p *PaginatedUsers) ToCacheable() *CacheableUsersList {
+	cacheableUsers := make([]CacheableUser, len(p.Users))
+	for i, user := range p.Users {
+		cacheableUsers[i] = *user.ToCacheable()
+	}
+	return &CacheableUsersList{
+		Users:      cacheableUsers,
+		TotalCount: p.TotalCount,
+		Page:       p.Page,
+		PageSize:   p.PageSize,
+		TotalPages: p.TotalPages,
+	}
+}

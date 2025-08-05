@@ -35,7 +35,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/models.LoginRequest"
+                            "$ref": "#/definitions/task-4_1-user-management_internal_models.LoginRequest"
                         }
                     }
                 ],
@@ -43,7 +43,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/models.LoginResponse"
+                            "$ref": "#/definitions/task-4_1-user-management_internal_models.LoginResponse"
                         }
                     },
                     "400": {
@@ -111,7 +111,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/models.PaginatedUsers"
+                            "$ref": "#/definitions/task-4_1-user-management_internal_models.PaginatedUsers"
                         }
                     },
                     "500": {
@@ -144,7 +144,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/models.UserCreate"
+                            "$ref": "#/definitions/task-4_1-user-management_internal_models.UserCreate"
                         }
                     }
                 ],
@@ -152,7 +152,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/models.User"
+                            "$ref": "#/definitions/task-4_1-user-management_internal_models.User"
                         }
                     },
                     "400": {
@@ -211,7 +211,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/models.User"
+                            "$ref": "#/definitions/task-4_1-user-management_internal_models.User"
                         }
                     },
                     "404": {
@@ -265,7 +265,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/models.UserUpdate"
+                            "$ref": "#/definitions/task-4_1-user-management_internal_models.UserUpdate"
                         }
                     }
                 ],
@@ -273,7 +273,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/models.User"
+                            "$ref": "#/definitions/task-4_1-user-management_internal_models.User"
                         }
                     },
                     "400": {
@@ -421,7 +421,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/models.UserPasswordUpdate"
+                            "$ref": "#/definitions/task-4_1-user-management_internal_models.UserPasswordUpdate"
                         }
                     }
                 ],
@@ -506,7 +506,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/models.UserRoleUpdate"
+                            "$ref": "#/definitions/task-4_1-user-management_internal_models.UserRoleUpdate"
                         }
                     }
                 ],
@@ -600,7 +600,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/models.VoteRequest"
+                            "$ref": "#/definitions/task-4_1-user-management_internal_models.VoteRequest"
                         }
                     }
                 ],
@@ -747,7 +747,7 @@ const docTemplate = `{
         }
     },
     "definitions": {
-        "models.LoginRequest": {
+        "task-4_1-user-management_internal_models.LoginRequest": {
             "type": "object",
             "required": [
                 "email",
@@ -762,7 +762,7 @@ const docTemplate = `{
                 }
             }
         },
-        "models.LoginResponse": {
+        "task-4_1-user-management_internal_models.LoginResponse": {
             "type": "object",
             "properties": {
                 "token": {
@@ -770,7 +770,7 @@ const docTemplate = `{
                 }
             }
         },
-        "models.PaginatedUsers": {
+        "task-4_1-user-management_internal_models.PaginatedUsers": {
             "type": "object",
             "properties": {
                 "page": {
@@ -788,12 +788,12 @@ const docTemplate = `{
                 "users": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/models.User"
+                        "$ref": "#/definitions/task-4_1-user-management_internal_models.User"
                     }
                 }
             }
         },
-        "models.Role": {
+        "task-4_1-user-management_internal_models.Role": {
             "type": "string",
             "enum": [
                 "user",
@@ -806,7 +806,7 @@ const docTemplate = `{
                 "RoleAdmin"
             ]
         },
-        "models.User": {
+        "task-4_1-user-management_internal_models.User": {
             "type": "object",
             "required": [
                 "email",
@@ -845,7 +845,7 @@ const docTemplate = `{
                     ],
                     "allOf": [
                         {
-                            "$ref": "#/definitions/models.Role"
+                            "$ref": "#/definitions/task-4_1-user-management_internal_models.Role"
                         }
                     ]
                 },
@@ -854,7 +854,7 @@ const docTemplate = `{
                 }
             }
         },
-        "models.UserCreate": {
+        "task-4_1-user-management_internal_models.UserCreate": {
             "type": "object",
             "required": [
                 "email",
@@ -878,7 +878,7 @@ const docTemplate = `{
                 }
             }
         },
-        "models.UserPasswordUpdate": {
+        "task-4_1-user-management_internal_models.UserPasswordUpdate": {
             "type": "object",
             "required": [
                 "currentPassword",
@@ -894,7 +894,7 @@ const docTemplate = `{
                 }
             }
         },
-        "models.UserRoleUpdate": {
+        "task-4_1-user-management_internal_models.UserRoleUpdate": {
             "type": "object",
             "required": [
                 "role"
@@ -908,13 +908,13 @@ const docTemplate = `{
                     ],
                     "allOf": [
                         {
-                            "$ref": "#/definitions/models.Role"
+                            "$ref": "#/definitions/task-4_1-user-management_internal_models.Role"
                         }
                     ]
                 }
             }
         },
-        "models.UserUpdate": {
+        "task-4_1-user-management_internal_models.UserUpdate": {
             "type": "object",
             "required": [
                 "firstName",
@@ -929,7 +929,7 @@ const docTemplate = `{
                 }
             }
         },
-        "models.VoteRequest": {
+        "task-4_1-user-management_internal_models.VoteRequest": {
             "type": "object",
             "required": [
                 "vote"
@@ -942,13 +942,13 @@ const docTemplate = `{
                     ],
                     "allOf": [
                         {
-                            "$ref": "#/definitions/models.VoteValue"
+                            "$ref": "#/definitions/task-4_1-user-management_internal_models.VoteValue"
                         }
                     ]
                 }
             }
         },
-        "models.VoteValue": {
+        "task-4_1-user-management_internal_models.VoteValue": {
             "type": "integer",
             "enum": [
                 -1,

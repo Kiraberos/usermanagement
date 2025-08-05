@@ -66,6 +66,7 @@ func (h *UserHandler) WithCacheService(cacheService UserCacheService) *UserHandl
 }
 
 func (h *UserHandler) RegisterRoutes(r *mux.Router, authMiddleware mux.MiddlewareFunc) {
+	// Cache configurations
 	userCacheConfig := middleware.CacheConfig{
 		Duration: time.Minute,
 		Enabled:  true,
@@ -76,7 +77,10 @@ func (h *UserHandler) RegisterRoutes(r *mux.Router, authMiddleware mux.Middlewar
 		Enabled:  true,
 	}
 
+	// Register cached routes
 	routeCache := middleware.NewRouteCache(h.cacheService, h.logger)
+
+	// GET /users/{id} - cached user profile
 	routeCache.RegisterCachedRoute(r, middleware.RouteConfig{
 		Path:        "/users/{id}",
 		Handler:     h.GetUser,
@@ -84,6 +88,7 @@ func (h *UserHandler) RegisterRoutes(r *mux.Router, authMiddleware mux.Middlewar
 		CacheConfig: userCacheConfig,
 	})
 
+	// GET /users - cached user list
 	routeCache.RegisterCachedRoute(r, middleware.RouteConfig{
 		Path:        "/users",
 		Handler:     h.ListUsers,
@@ -251,7 +256,51 @@ func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 	h.responder.WithJSON(w, http.StatusOK, map[string]string{"message": "User deleted successfully"})
 }
 
-// ListUsers returns a paginated list of users
+// GetUser returns a single user by ID (cached version)
+// @Summary Get user by ID
+// @Description Returns a single user by ID
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param id path string true "User ID"
+// @Success 200 {object} models.User
+// @Failure 404 {object} map[string]string "User not found"
+// @Failure 500 {object} map[string]string "Server error"
+// @Router /users/{id} [get]
+func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id := vars["id"]
+	if id == "" {
+		h.responder.WithError(w, http.StatusBadRequest, "Missing user ID")
+		return
+	}
+
+	user, err := h.userService.GetUserByID(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, service.ErrUserNotFound) {
+			h.responder.WithError(w, http.StatusNotFound, "User not found")
+			return
+		}
+		h.logger.ErrorContext(r.Context(), "Failed to get user", "error", err, "userId", id)
+		h.responder.WithError(w, http.StatusInternalServerError, "Failed to retrieve user")
+		return
+	}
+
+	cacheableUser := user.ToCacheable()
+
+	if h.ratingService != nil {
+		rating, err := h.ratingService.GetRating(r.Context(), id)
+		if err == nil {
+			cacheableUser.Rating = rating
+		} else {
+			h.logger.ErrorContext(r.Context(), "Failed to get user rating", "error", err, "userId", id)
+		}
+	}
+
+	h.responder.WithJSON(w, http.StatusOK, cacheableUser)
+}
+
+// ListUsers returns a paginated list of users (cached version)
 // @Summary List users
 // @Description Returns a paginated list of users
 // @Tags users
@@ -282,7 +331,7 @@ func (h *UserHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 		var err error
 		pageSize, err = strconv.ParseInt(pageSizeStr, 10, 64)
 		if err != nil || pageSize < 1 || pageSize > 100 {
-			h.responder.WithError(w, http.StatusBadRequest, "Invalid pageSize parameter (must be between 1 and 100)")
+			h.responder.WithError(w, http.StatusBadRequest, "Invalid pageSize parameter")
 			return
 		}
 	}
@@ -294,48 +343,8 @@ func (h *UserHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.responder.WithJSON(w, http.StatusOK, result)
-}
-
-// GetUser returns a single user by ID
-// @Summary Get user by ID
-// @Description Returns a single user by ID
-// @Tags users
-// @Accept json
-// @Produce json
-// @Param id path string true "User ID"
-// @Success 200 {object} models.User
-// @Failure 404 {object} map[string]string "User not found"
-// @Failure 500 {object} map[string]string "Server error"
-// @Router /users/{id} [get]
-func (h *UserHandler) GetUser(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	id := vars["id"]
-	if id == "" {
-		h.responder.WithError(w, http.StatusBadRequest, "Missing user ID")
-		return
-	}
-
-	user, err := h.userService.GetUserByID(r.Context(), id)
-	if err != nil {
-		if errors.Is(err, service.ErrUserNotFound) {
-			h.responder.WithError(w, http.StatusNotFound, "User not found")
-			return
-		}
-		h.logger.ErrorContext(r.Context(), "Failed to get user", "error", err, "userId", id)
-		h.responder.WithError(w, http.StatusInternalServerError, "Failed to retrieve user")
-		return
-	}
-
-	if h.ratingService != nil {
-		rating, err := h.ratingService.GetRating(r.Context(), id)
-		if err == nil {
-			user.Rating = rating
-		} else {
-			h.logger.ErrorContext(r.Context(), "Failed to get user rating", "error", err, "userId", id)
-		}
-	}
-	h.responder.WithJSON(w, http.StatusOK, user)
+	cacheableList := result.ToCacheable()
+	h.responder.WithJSON(w, http.StatusOK, cacheableList)
 }
 
 // CreateUser creates a new user

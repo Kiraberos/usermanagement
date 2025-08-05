@@ -2,11 +2,8 @@ package service
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"log/slog"
-	"strconv"
-	"task-4.1-user-management/internal/middleware"
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
@@ -31,28 +28,17 @@ type VoteRepository interface {
 }
 
 type VoteService struct {
-	voteRepo     VoteRepository
-	userRepo     UserRepository
-	logger       *slog.Logger
-	cacheService VoteCacheService
-}
-
-type VoteCacheService interface {
-	middleware.CacheService
+	voteRepo VoteRepository
+	userRepo UserRepository
+	logger   *slog.Logger
 }
 
 func NewVoteService(voteRepo VoteRepository, userRepo UserRepository, logger *slog.Logger) *VoteService {
 	return &VoteService{
-		voteRepo:     voteRepo,
-		userRepo:     userRepo,
-		logger:       logger,
-		cacheService: nil,
+		voteRepo: voteRepo,
+		userRepo: userRepo,
+		logger:   logger,
 	}
-}
-
-func (s *VoteService) WithCacheService(cacheService VoteCacheService) *VoteService {
-	s.cacheService = cacheService
-	return s
 }
 
 func (s *VoteService) Vote(ctx context.Context, userID string, targetID string, value models.VoteValue) error {
@@ -124,10 +110,6 @@ func (s *VoteService) Vote(ctx context.Context, userID string, targetID string, 
 		}
 	}
 
-	if s.cacheService != nil {
-		middleware.InvalidateUserCache(s.cacheService, targetID, s.logger)
-	}
-
 	s.logger.InfoContext(ctx, "Vote operation successful",
 		"userID", userID,
 		"targetID", targetID,
@@ -158,10 +140,6 @@ func (s *VoteService) Withdraw(ctx context.Context, userID string, targetID stri
 		return err
 	}
 
-	if s.cacheService != nil {
-		middleware.InvalidateUserCache(s.cacheService, targetID, s.logger)
-	}
-
 	s.logger.InfoContext(ctx, "Vote withdrawn successfully", "userID", userID, "targetID", targetID)
 	return nil
 }
@@ -171,26 +149,6 @@ func (s *VoteService) GetRating(ctx context.Context, targetID string) (int, erro
 	if err != nil {
 		s.logger.ErrorContext(ctx, "Failed to parse target user ID", "error", err, "targetID", targetID)
 		return 0, err
-	}
-
-	cacheKey := targetID
-	cachedRating, err := s.cacheService.Get(ctx, cacheKey)
-	if err == nil && cachedRating != "" {
-		// First try direct integer conversion
-		rating, err := strconv.Atoi(cachedRating)
-		if err == nil {
-			s.logger.InfoContext(ctx, "Vote rating from cache", "rating", rating, "targetID", targetID)
-			return rating, nil
-		}
-
-		var userData struct {
-			Rating int `json:"rating"`
-		}
-		if jsonErr := json.Unmarshal([]byte(cachedRating), &userData); jsonErr == nil {
-			s.logger.InfoContext(ctx, "Vote rating from cached user object", "rating", userData.Rating, "targetID", targetID)
-			return userData.Rating, nil
-		}
-		s.logger.WarnContext(ctx, "Failed to parse cached rating", "error", err, "targetID", targetID)
 	}
 
 	_, err = s.userRepo.GetByID(ctx, targetID)

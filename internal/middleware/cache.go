@@ -3,17 +3,41 @@ package middleware
 import (
 	"bytes"
 	"context"
-	"github.com/gorilla/mux"
 	"log/slog"
 	"net/http"
-	"strings"
 	"time"
+
+	"github.com/gorilla/mux"
 )
 
 type CacheService interface {
 	Get(ctx context.Context, key string) (string, error)
 	Set(ctx context.Context, key string, value interface{}, expiration time.Duration) error
 	Delete(ctx context.Context, key string) error
+}
+
+type CacheConfig struct {
+	Duration time.Duration
+	Enabled  bool
+}
+
+type RouteConfig struct {
+	Path        string
+	Handler     http.HandlerFunc
+	Methods     []string
+	CacheConfig CacheConfig
+}
+
+type RouteCache struct {
+	cacheService CacheService
+	logger       *slog.Logger
+}
+
+func NewRouteCache(cacheService CacheService, logger *slog.Logger) *RouteCache {
+	return &RouteCache{
+		cacheService: cacheService,
+		logger:       logger,
+	}
 }
 
 type responseWriter struct {
@@ -40,7 +64,7 @@ func (rw *responseWriter) WriteHeader(statusCode int) {
 	rw.ResponseWriter.WriteHeader(statusCode)
 }
 
-func CacheMiddleware(cacheService CacheService, logger *slog.Logger) func(http.Handler) http.Handler {
+func CacheMiddlewareWithConfig(cacheService CacheService, config CacheConfig, logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Method != http.MethodGet {
@@ -48,7 +72,7 @@ func CacheMiddleware(cacheService CacheService, logger *slog.Logger) func(http.H
 				return
 			}
 
-			if shouldSkipCache(r.URL.Path) {
+			if !config.Enabled {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -61,42 +85,44 @@ func CacheMiddleware(cacheService CacheService, logger *slog.Logger) func(http.H
 			logger.DebugContext(r.Context(), "Cache ID", "id", id)
 
 			cacheKey := id
+			if cacheKey == "" {
+				logger.DebugContext(r.Context(), "No cache key generated, skipping cache", "path", r.URL.Path)
+				next.ServeHTTP(w, r)
+				return
+			}
+
+			logger.DebugContext(r.Context(), "Cache key generated", "key", cacheKey)
+
+			cachedResponse, err := cacheService.Get(r.Context(), cacheKey)
+			if err == nil && cachedResponse != "" {
+				logger.DebugContext(r.Context(), "Cache hit", "key", cacheKey)
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("X-Cache-Status", "HIT")
+				w.WriteHeader(http.StatusOK)
+				_, err := w.Write([]byte(cachedResponse))
+				if err != nil {
+					return
+				}
+				return
+			}
+
+			logger.DebugContext(r.Context(), "Cache miss", "key", cacheKey, "error", err)
 
 			rw := newResponseWriter(w)
 
 			next.ServeHTTP(rw, r)
 
 			if rw.statusCode >= 200 && rw.statusCode < 300 && rw.body.Len() > 0 {
-				if err := cacheService.Set(r.Context(), id, rw.body.String(), time.Minute); err != nil {
-					logger.Error("Cache set error", "key", cacheKey, "error", err)
+				if err := cacheService.Set(r.Context(), cacheKey, rw.body.String(), config.Duration); err != nil {
+					logger.ErrorContext(r.Context(), "Failed to cache response", "key", cacheKey, "error", err)
 				} else {
-					logger.DebugContext(r.Context(), "Response cached", "key", cacheKey)
+					logger.DebugContext(r.Context(), "Response cached", "key", cacheKey, "duration", config.Duration)
 				}
 			}
 
 			rw.Header().Set("X-Cache-Status", "MISS")
 		})
 	}
-}
-
-func shouldSkipCache(path string) bool {
-	skipPaths := []string{
-		"/api/login",
-		"/swagger/",
-		"/health",
-	}
-
-	for _, skipPath := range skipPaths {
-		if strings.HasPrefix(path, skipPath) {
-			return true
-		}
-	}
-
-	if strings.Contains(path, "/password") || strings.Contains(path, "/role") {
-		return true
-	}
-
-	return false
 }
 
 func InvalidateUserCache(cacheService CacheService, userID string, logger *slog.Logger) {
@@ -107,4 +133,14 @@ func InvalidateUserCache(cacheService CacheService, userID string, logger *slog.
 	} else {
 		logger.Debug("Cache invalidated", "key", userID)
 	}
+}
+
+func (rc *RouteCache) RegisterCachedRoute(r *mux.Router, route RouteConfig) *mux.Route {
+	cachedHandler := rc.CachedHandlerFunc(route.Handler, route.CacheConfig)
+	return r.HandleFunc(route.Path, cachedHandler).Methods(route.Methods...)
+}
+
+func (rc *RouteCache) CachedHandlerFunc(handler http.HandlerFunc, config CacheConfig) http.HandlerFunc {
+	middleware := CacheMiddlewareWithConfig(rc.cacheService, config, rc.logger)
+	return middleware(handler).ServeHTTP
 }

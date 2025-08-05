@@ -1,10 +1,9 @@
 package router
 
 import (
-	"log/slog"
-
 	"github.com/gorilla/mux"
 	httpSwagger "github.com/swaggo/http-swagger"
+	"log/slog"
 	"task-4.1-user-management/internal/api"
 	"task-4.1-user-management/internal/middleware"
 )
@@ -34,11 +33,11 @@ func New(userHandler *api.UserHandler, voteHandler *api.VoteHandler, jwtService 
 func (r *Router) Setup() *mux.Router {
 	router := mux.NewRouter()
 	router.Use(middleware.RequestLogger(r.logger))
-	router.Use(middleware.CacheMiddleware(r.cacheService, r.logger))
 
 	apiRouter := router.PathPrefix("/api").Subrouter()
 
 	jwtAuth := middleware.JWTAuth(r.jwtService, r.logger)
+
 	r.userHandler.RegisterRoutes(apiRouter, jwtAuth)
 	r.voteHandler.RegisterRoutes(apiRouter, jwtAuth)
 

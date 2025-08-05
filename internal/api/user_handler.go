@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gorilla/mux"
 	"task-4.1-user-management/internal/api/response"
@@ -32,12 +33,17 @@ type RatingService interface {
 	GetRating(ctx context.Context, targetID string) (int, error)
 }
 
+type UserCacheService interface {
+	middleware.CacheService
+}
+
 type UserHandler struct {
 	userService   UserService
 	ratingService RatingService
 	logger        *slog.Logger
 	validator     *validator.Validator
 	responder     *response.Handler
+	cacheService  UserCacheService
 }
 
 func NewUserHandler(userService UserService, logger *slog.Logger) *UserHandler {
@@ -54,9 +60,37 @@ func (h *UserHandler) WithRatingService(ratingService RatingService) *UserHandle
 	return h
 }
 
+func (h *UserHandler) WithCacheService(cacheService UserCacheService) *UserHandler {
+	h.cacheService = cacheService
+	return h
+}
+
 func (h *UserHandler) RegisterRoutes(r *mux.Router, authMiddleware mux.MiddlewareFunc) {
-	r.HandleFunc("/users", h.ListUsers).Methods("GET")
-	r.HandleFunc("/users/{id}", h.GetUser).Methods("GET")
+	userCacheConfig := middleware.CacheConfig{
+		Duration: time.Minute,
+		Enabled:  true,
+	}
+
+	listCacheConfig := middleware.CacheConfig{
+		Duration: time.Minute,
+		Enabled:  true,
+	}
+
+	routeCache := middleware.NewRouteCache(h.cacheService, h.logger)
+	routeCache.RegisterCachedRoute(r, middleware.RouteConfig{
+		Path:        "/users/{id}",
+		Handler:     h.GetUser,
+		Methods:     []string{"GET"},
+		CacheConfig: userCacheConfig,
+	})
+
+	routeCache.RegisterCachedRoute(r, middleware.RouteConfig{
+		Path:        "/users",
+		Handler:     h.ListUsers,
+		Methods:     []string{"GET"},
+		CacheConfig: listCacheConfig,
+	})
+
 	r.HandleFunc("/users", h.CreateUser).Methods("POST")
 	r.HandleFunc("/login", h.Login).Methods("POST")
 
@@ -168,6 +202,8 @@ func (h *UserHandler) UpdateUserRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	middleware.InvalidateUserCache(h.cacheService, id, h.logger)
+
 	h.responder.WithJSON(w, http.StatusOK, map[string]string{"message": "User role updated successfully"})
 }
 
@@ -211,6 +247,7 @@ func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	middleware.InvalidateUserCache(h.cacheService, id, h.logger)
 	h.responder.WithJSON(w, http.StatusOK, map[string]string{"message": "User deleted successfully"})
 }
 
@@ -400,6 +437,8 @@ func (h *UserHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		h.responder.WithError(w, http.StatusInternalServerError, "Failed to update user")
 		return
 	}
+
+	middleware.InvalidateUserCache(h.cacheService, id, h.logger)
 
 	h.responder.WithJSON(w, http.StatusOK, user)
 }

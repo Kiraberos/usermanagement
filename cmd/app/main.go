@@ -80,11 +80,11 @@ func main() {
 		cfg.Database.CollectionVotes,
 	)
 
-	userService := service.NewUserService(userRepo, logger, jwtService).WithCacheService(redisClient)
+	userService := service.NewUserService(userRepo, logger, jwtService)
 
-	voteService := service.NewVoteService(voteRepo, userRepo, logger).WithCacheService(redisClient)
+	voteService := service.NewVoteService(voteRepo, userRepo, logger)
 
-	userHandler := api.NewUserHandler(userService, logger).WithRatingService(voteService)
+	userHandler := api.NewUserHandler(userService, logger).WithRatingService(voteService).WithCacheService(redisClient)
 
 	voteHandler := api.NewVoteHandler(voteService, logger)
 

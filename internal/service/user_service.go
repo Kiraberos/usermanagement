@@ -39,24 +39,17 @@ type UserCacheService interface {
 }
 
 type UserService struct {
-	repo         UserRepository
-	logger       *slog.Logger
-	jwtService   JWTService
-	cacheService UserCacheService
+	repo       UserRepository
+	logger     *slog.Logger
+	jwtService JWTService
 }
 
 func NewUserService(repo UserRepository, logger *slog.Logger, jwtService JWTService) *UserService {
 	return &UserService{
-		repo:         repo,
-		logger:       logger,
-		jwtService:   jwtService,
-		cacheService: nil,
+		repo:       repo,
+		logger:     logger,
+		jwtService: jwtService,
 	}
-}
-
-func (s *UserService) WithCacheService(cacheService UserCacheService) *UserService {
-	s.cacheService = cacheService
-	return s
 }
 
 type AdminConfig struct {
@@ -138,10 +131,6 @@ func (s *UserService) UpdateUserRole(ctx context.Context, id string, role models
 
 	s.logger.InfoContext(ctx, "User role updated", "userId", id, "oldRole", user.Role, "newRole", role)
 
-	if s.cacheService != nil {
-		middleware.InvalidateUserCache(s.cacheService, id, s.logger)
-	}
-
 	return nil
 }
 
@@ -208,10 +197,6 @@ func (s *UserService) UpdateUser(ctx context.Context, id string, input models.Us
 
 	s.logger.InfoContext(ctx, "User updated", "userId", id)
 
-	if s.cacheService != nil {
-		middleware.InvalidateUserCache(s.cacheService, id, s.logger)
-	}
-
 	return user, nil
 }
 
@@ -246,10 +231,6 @@ func (s *UserService) DeleteUser(ctx context.Context, id string, actorID string,
 	}
 
 	s.logger.InfoContext(ctx, "User deleted", "userId", id, "by", actorID, "actorRole", actorRole)
-
-	if s.cacheService != nil {
-		middleware.InvalidateUserCache(s.cacheService, id, s.logger)
-	}
 
 	return nil
 }

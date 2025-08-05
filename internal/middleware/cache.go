@@ -165,6 +165,10 @@ func CacheMiddlewareWithConfig(cacheService CacheService, config CacheConfig, lo
 }
 
 func InvalidateUserCache(cacheService CacheService, userID string, logger *slog.Logger) {
+	if cacheService == nil {
+		return
+	}
+
 	ctx := context.Background()
 
 	if err := cacheService.Delete(ctx, userID); err != nil {

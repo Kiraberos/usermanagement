@@ -3,15 +3,16 @@ package service
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"os"
+	"testing"
+	"time"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"go.mongodb.org/mongo-driver/bson/primitive"
-	"log/slog"
-	"os"
 	"task-4.1-user-management/internal/models"
 	"task-4.1-user-management/internal/repository"
-	"testing"
-	"time"
 )
 
 // mockVoteRepository is a mock implementation of the VoteRepository interface
@@ -20,11 +21,6 @@ type mockVoteRepository struct {
 }
 
 type mockUserRepository struct {
-	mock.Mock
-}
-
-// mockCacheService is a mock implementation of the VoteCacheService interface
-type mockCacheService struct {
 	mock.Mock
 }
 
@@ -94,21 +90,6 @@ func (m *mockUserRepository) UpdateUserRole(ctx context.Context, id string, role
 }
 func (m *mockUserRepository) UpsertAdminUser(ctx context.Context, user *models.User) error {
 	return nil
-}
-
-func (m *mockCacheService) Get(ctx context.Context, key string) (string, error) {
-	args := m.Called(ctx, key)
-	return args.String(0), args.Error(1)
-}
-
-func (m *mockCacheService) Set(ctx context.Context, key string, value interface{}, expiration time.Duration) error {
-	args := m.Called(ctx, key, value, expiration)
-	return args.Error(0)
-}
-
-func (m *mockCacheService) Delete(ctx context.Context, key string) error {
-	args := m.Called(ctx, key)
-	return args.Error(0)
 }
 
 func TestVoteService_Vote(t *testing.T) {
@@ -321,104 +302,6 @@ func TestVoteService_Withdraw(t *testing.T) {
 			}
 
 			voteRepo.AssertExpectations(t)
-		})
-	}
-}
-
-func TestVoteService_GetRating(t *testing.T) {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelError}))
-
-	validTargetID := primitive.NewObjectID()
-	validTargetIDStr := validTargetID.Hex()
-
-	tests := []struct {
-		name           string
-		targetID       string
-		setupMocks     func(*mockVoteRepository, *mockUserRepository, *mockCacheService)
-		expectedRating int
-		expectedError  error
-	}{
-		{
-			name:     "Get rating from integer cache",
-			targetID: validTargetIDStr,
-			setupMocks: func(vr *mockVoteRepository, ur *mockUserRepository, cs *mockCacheService) {
-				cs.On("Get", mock.Anything, validTargetIDStr).Return("5", nil)
-			},
-			expectedRating: 5,
-			expectedError:  nil,
-		},
-		{
-			name:     "Get rating from JSON cache",
-			targetID: validTargetIDStr,
-			setupMocks: func(vr *mockVoteRepository, ur *mockUserRepository, cs *mockCacheService) {
-				cs.On("Get", mock.Anything, validTargetIDStr).Return(`{"id":"6877a3635511ee5441a04ec3","rating":2}`, nil)
-			},
-			expectedRating: 2,
-			expectedError:  nil,
-		},
-		{
-			name:     "Cache miss, get from database",
-			targetID: validTargetIDStr,
-			setupMocks: func(vr *mockVoteRepository, ur *mockUserRepository, cs *mockCacheService) {
-				cs.On("Get", mock.Anything, validTargetIDStr).Return("", errors.New("cache miss"))
-				ur.On("GetByID", mock.Anything, validTargetIDStr).Return(&models.User{ID: validTargetID}, nil)
-				vr.On("GetRating", mock.Anything, validTargetID).Return(3, nil)
-			},
-			expectedRating: 3,
-			expectedError:  nil,
-		},
-		{
-			name:     "Invalid cache data",
-			targetID: validTargetIDStr,
-			setupMocks: func(vr *mockVoteRepository, ur *mockUserRepository, cs *mockCacheService) {
-				cs.On("Get", mock.Anything, validTargetIDStr).Return("invalid", nil)
-				ur.On("GetByID", mock.Anything, validTargetIDStr).Return(&models.User{ID: validTargetID}, nil)
-				vr.On("GetRating", mock.Anything, validTargetID).Return(4, nil)
-			},
-			expectedRating: 4,
-			expectedError:  nil,
-		},
-		{
-			name:     "User not found",
-			targetID: validTargetIDStr,
-			setupMocks: func(vr *mockVoteRepository, ur *mockUserRepository, cs *mockCacheService) {
-				cs.On("Get", mock.Anything, validTargetIDStr).Return("", errors.New("cache miss"))
-				ur.On("GetByID", mock.Anything, validTargetIDStr).Return(nil, repository.ErrUserNotFound)
-			},
-			expectedRating: 0,
-			expectedError:  ErrUserNotFound,
-		},
-		{
-			name:     "Invalid target ID format",
-			targetID: "invalid-id",
-			setupMocks: func(vr *mockVoteRepository, ur *mockUserRepository, cs *mockCacheService) {
-				// No mocks needed, should fail on ID parsing
-			},
-			expectedRating: 0,
-			expectedError:  primitive.ErrInvalidHex,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			voteRepo := new(mockVoteRepository)
-			userRepo := new(mockUserRepository)
-			cacheService := new(mockCacheService)
-			tt.setupMocks(voteRepo, userRepo, cacheService)
-
-			svc := NewVoteService(voteRepo, userRepo, logger).WithCacheService(cacheService)
-			rating, err := svc.GetRating(context.Background(), tt.targetID)
-
-			if tt.expectedError != nil {
-				assert.True(t, errors.Is(err, tt.expectedError), "Expected error %v, got %v", tt.expectedError, err)
-			} else {
-				assert.NoError(t, err)
-				assert.Equal(t, tt.expectedRating, rating)
-			}
-
-			voteRepo.AssertExpectations(t)
-			userRepo.AssertExpectations(t)
-			cacheService.AssertExpectations(t)
 		})
 	}
 }

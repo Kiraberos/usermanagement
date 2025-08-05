@@ -331,7 +331,7 @@ func (h *UserHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 		var err error
 		pageSize, err = strconv.ParseInt(pageSizeStr, 10, 64)
 		if err != nil || pageSize < 1 || pageSize > 100 {
-			h.responder.WithError(w, http.StatusBadRequest, "Invalid pageSize parameter")
+			h.responder.WithError(w, http.StatusBadRequest, "Invalid pageSize parameter (must be between 1 and 100)")
 			return
 		}
 	}

@@ -31,7 +31,7 @@
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/task-4_1-user-management_internal_models.LoginRequest"
+                          "$ref": "#/definitions/task-4_1-user-management_internal_models.LoginRequest"
                         }
                     }
                 ],
@@ -39,7 +39,7 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/task-4_1-user-management_internal_models.LoginResponse"
+                          "$ref": "#/definitions/task-4_1-user-management_internal_models.LoginResponse"
                         }
                     },
                     "400": {
@@ -107,7 +107,7 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/task-4_1-user-management_internal_models.PaginatedUsers"
+                          "$ref": "#/definitions/task-4_1-user-management_internal_models.PaginatedUsers"
                         }
                     },
                     "500": {
@@ -140,7 +140,7 @@
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/task-4_1-user-management_internal_models.UserCreate"
+                          "$ref": "#/definitions/task-4_1-user-management_internal_models.UserCreate"
                         }
                     }
                 ],
@@ -148,7 +148,7 @@
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/task-4_1-user-management_internal_models.User"
+                          "$ref": "#/definitions/task-4_1-user-management_internal_models.User"
                         }
                     },
                     "400": {
@@ -207,7 +207,7 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/task-4_1-user-management_internal_models.User"
+                          "$ref": "#/definitions/task-4_1-user-management_internal_models.User"
                         }
                     },
                     "404": {
@@ -261,7 +261,7 @@
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/task-4_1-user-management_internal_models.UserUpdate"
+                          "$ref": "#/definitions/task-4_1-user-management_internal_models.UserUpdate"
                         }
                     }
                 ],
@@ -269,7 +269,7 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/task-4_1-user-management_internal_models.User"
+                          "$ref": "#/definitions/task-4_1-user-management_internal_models.User"
                         }
                     },
                     "400": {
@@ -417,7 +417,7 @@
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/task-4_1-user-management_internal_models.UserPasswordUpdate"
+                          "$ref": "#/definitions/task-4_1-user-management_internal_models.UserPasswordUpdate"
                         }
                     }
                 ],
@@ -502,7 +502,7 @@
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/task-4_1-user-management_internal_models.UserRoleUpdate"
+                          "$ref": "#/definitions/task-4_1-user-management_internal_models.UserRoleUpdate"
                         }
                     }
                 ],
@@ -596,7 +596,7 @@
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/task-4_1-user-management_internal_models.VoteRequest"
+                          "$ref": "#/definitions/task-4_1-user-management_internal_models.VoteRequest"
                         }
                     }
                 ],
@@ -743,7 +743,7 @@
         }
     },
     "definitions": {
-        "task-4_1-user-management_internal_models.LoginRequest": {
+      "task-4_1-user-management_internal_models.LoginRequest": {
             "type": "object",
             "required": [
                 "email",
@@ -758,7 +758,7 @@
                 }
             }
         },
-        "task-4_1-user-management_internal_models.LoginResponse": {
+      "task-4_1-user-management_internal_models.LoginResponse": {
             "type": "object",
             "properties": {
                 "token": {
@@ -766,7 +766,7 @@
                 }
             }
         },
-        "task-4_1-user-management_internal_models.PaginatedUsers": {
+      "task-4_1-user-management_internal_models.PaginatedUsers": {
             "type": "object",
             "properties": {
                 "page": {
@@ -784,12 +784,12 @@
                 "users": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/task-4_1-user-management_internal_models.User"
+                      "$ref": "#/definitions/task-4_1-user-management_internal_models.User"
                     }
                 }
             }
         },
-        "task-4_1-user-management_internal_models.Role": {
+      "task-4_1-user-management_internal_models.Role": {
             "type": "string",
             "enum": [
                 "user",
@@ -802,7 +802,7 @@
                 "RoleAdmin"
             ]
         },
-        "task-4_1-user-management_internal_models.User": {
+      "task-4_1-user-management_internal_models.User": {
             "type": "object",
             "required": [
                 "email",
@@ -841,7 +841,7 @@
                     ],
                     "allOf": [
                         {
-                            "$ref": "#/definitions/task-4_1-user-management_internal_models.Role"
+                          "$ref": "#/definitions/task-4_1-user-management_internal_models.Role"
                         }
                     ]
                 },
@@ -850,7 +850,7 @@
                 }
             }
         },
-        "task-4_1-user-management_internal_models.UserCreate": {
+      "task-4_1-user-management_internal_models.UserCreate": {
             "type": "object",
             "required": [
                 "email",
@@ -874,7 +874,7 @@
                 }
             }
         },
-        "task-4_1-user-management_internal_models.UserPasswordUpdate": {
+      "task-4_1-user-management_internal_models.UserPasswordUpdate": {
             "type": "object",
             "required": [
                 "currentPassword",
@@ -890,7 +890,7 @@
                 }
             }
         },
-        "task-4_1-user-management_internal_models.UserRoleUpdate": {
+      "task-4_1-user-management_internal_models.UserRoleUpdate": {
             "type": "object",
             "required": [
                 "role"
@@ -904,13 +904,13 @@
                     ],
                     "allOf": [
                         {
-                            "$ref": "#/definitions/task-4_1-user-management_internal_models.Role"
+                          "$ref": "#/definitions/task-4_1-user-management_internal_models.Role"
                         }
                     ]
                 }
             }
         },
-        "task-4_1-user-management_internal_models.UserUpdate": {
+      "task-4_1-user-management_internal_models.UserUpdate": {
             "type": "object",
             "required": [
                 "firstName",
@@ -925,7 +925,7 @@
                 }
             }
         },
-        "task-4_1-user-management_internal_models.VoteRequest": {
+      "task-4_1-user-management_internal_models.VoteRequest": {
             "type": "object",
             "required": [
                 "vote"
@@ -938,13 +938,13 @@
                     ],
                     "allOf": [
                         {
-                            "$ref": "#/definitions/task-4_1-user-management_internal_models.VoteValue"
+                          "$ref": "#/definitions/task-4_1-user-management_internal_models.VoteValue"
                         }
                     ]
                 }
             }
         },
-        "task-4_1-user-management_internal_models.VoteValue": {
+      "task-4_1-user-management_internal_models.VoteValue": {
             "type": "integer",
             "enum": [
                 -1,

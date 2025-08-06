@@ -3,15 +3,16 @@ package service
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"os"
+	"testing"
+	"time"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"go.mongodb.org/mongo-driver/bson/primitive"
-	"log/slog"
-	"os"
 	"task-4.1-user-management/internal/models"
 	"task-4.1-user-management/internal/repository"
-	"testing"
-	"time"
 )
 
 // mockVoteRepository is a mock implementation of the VoteRepository interface

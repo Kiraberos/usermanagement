@@ -10,13 +10,14 @@ import (
 	"testing"
 	"time"
 
+	"log/slog"
+	"os"
+
 	"github.com/gorilla/mux"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"go.mongodb.org/mongo-driver/bson/primitive"
-	"log/slog"
-	"os"
 
 	"task-4.1-user-management/internal/api"
 	"task-4.1-user-management/internal/middleware"
@@ -273,12 +274,13 @@ func TestGetUser(t *testing.T) {
 
 		assert.Equal(t, http.StatusOK, rr.Code)
 
-		var actualUser models.User
+		var actualUser models.CacheableUser
 		err = json.Unmarshal(rr.Body.Bytes(), &actualUser)
 		require.NoError(t, err)
 
-		assert.Equal(t, expectedUser.ID, actualUser.ID)
-		assert.Equal(t, expectedUser.Email, actualUser.Email)
+		assert.Equal(t, userID, actualUser.ID)
+		assert.Equal(t, expectedUser.FirstName, actualUser.FirstName)
+		assert.Equal(t, expectedUser.LastName, actualUser.LastName)
 	})
 
 	t.Run("User not found", func(t *testing.T) {

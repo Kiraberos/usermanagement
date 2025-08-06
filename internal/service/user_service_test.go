@@ -22,11 +22,36 @@ import (
 	"task-4.1-user-management/pkg/hasher"
 )
 
-func TestUserService_CreateUser(t *testing.T) {
+type mockCacheService struct {
+	mock.Mock
+}
+
+func (m *mockCacheService) Get(ctx context.Context, key string) (string, error) {
+	args := m.Called(ctx, key)
+	return args.String(0), args.Error(1)
+}
+
+func (m *mockCacheService) Set(ctx context.Context, key string, value interface{}, expiration time.Duration) error {
+	args := m.Called(ctx, key, value, expiration)
+	return args.Error(0)
+}
+
+func (m *mockCacheService) Delete(ctx context.Context, key string) error {
+	args := m.Called(ctx, key)
+	return args.Error(0)
+}
+
+func setupUserService() (*service.UserService, *mocks.MockUserRepository, *serviceMocks.MockJWTService, *mockCacheService) {
 	mockRepo := new(mocks.MockUserRepository)
 	mockJWTService := new(serviceMocks.MockJWTService)
+	mockCacheService := new(mockCacheService)
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelError}))
 	userService := service.NewUserService(mockRepo, logger, mockJWTService)
+	return userService, mockRepo, mockJWTService, mockCacheService
+}
+
+func TestUserService_CreateUser(t *testing.T) {
+	userService, mockRepo, _, _ := setupUserService()
 
 	input := models.UserCreate{
 		Email:     "test@example.com",
@@ -66,10 +91,7 @@ func TestUserService_CreateUser(t *testing.T) {
 }
 
 func TestUserService_GetUserByID(t *testing.T) {
-	mockRepo := new(mocks.MockUserRepository)
-	mockJWTService := new(serviceMocks.MockJWTService)
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelError}))
-	userService := service.NewUserService(mockRepo, logger, mockJWTService)
+	userService, mockRepo, _, _ := setupUserService()
 
 	userID := primitive.NewObjectID().Hex()
 
@@ -110,10 +132,7 @@ func TestUserService_GetUserByID(t *testing.T) {
 }
 
 func TestUserService_AuthenticateUser(t *testing.T) {
-	mockRepo := new(mocks.MockUserRepository)
-	mockJWTService := new(serviceMocks.MockJWTService)
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelError}))
-	userService := service.NewUserService(mockRepo, logger, mockJWTService)
+	userService, mockRepo, _, _ := setupUserService()
 
 	email := "test@example.com"
 	password := "password123"

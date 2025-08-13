@@ -173,6 +173,18 @@ func (s *UserService) GetUserByID(ctx context.Context, id string) (*models.User,
 	return user, nil
 }
 
+func (s *UserService) GetUserByEmail(ctx context.Context, email string) (*models.User, error) {
+	user, err := s.repo.GetByEmail(ctx, email)
+	if err != nil {
+		if errors.Is(err, repository.ErrUserNotFound) {
+			return nil, ErrUserNotFound
+		}
+		s.logger.ErrorContext(ctx, "Failed to get user by email", "error", err, "email", email)
+		return nil, err
+	}
+	return user, nil
+}
+
 func (s *UserService) UpdateUser(ctx context.Context, id string, input models.UserUpdate) (*models.User, error) {
 	user, err := s.repo.GetByID(ctx, id)
 	if err != nil {

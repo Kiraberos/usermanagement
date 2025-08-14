@@ -8,8 +8,9 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
-	"task-4.1-user-management/pkg/cache"
 	"time"
+
+	"task-4.1-user-management/pkg/cache"
 
 	loggerSetup "task-4.1-user-management/internal/logger"
 
@@ -92,7 +93,13 @@ func main() {
 
 	admin.InitializeAdminFromConfig(ctx, cfg, userService, logger)
 
-	srv := server.New(r, cfg.Server, logger)
+	serverDeps := &server.Dependencies{
+		Router:        r,
+		UserService:   userService,
+		RatingService: voteService,
+	}
+
+	srv := server.New(serverDeps, cfg.Server, logger)
 
 	go func() {
 		if err := srv.Start(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -100,6 +107,10 @@ func main() {
 			os.Exit(1)
 		}
 	}()
+
+	logger.Info("Services started successfully",
+		"http_port", cfg.Server.Port,
+		"grpc_port", srv.GetGRPCPort())
 
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)

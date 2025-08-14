@@ -17,6 +17,7 @@ updating, and deleting user profiles with JWT-based authentication and role-base
 - Comprehensive test coverage
 - Docker and docker-compose setup
 - Interactive Swagger UI documentation
+- gRPC service for high-performance communication
 
 ## Prerequisites
 
@@ -175,6 +176,91 @@ GET /api/users/{id}/rating
 ```
 
 Returns the current rating (sum of all votes) for the specified user.
+
+## gRPC Service
+
+In addition to the REST API, this application exposes a gRPC service for user management operations. This enables
+high-performance, language-agnostic communication for microservices or clients that prefer gRPC over REST.
+
+### Features
+
+- Bidirectional streaming API
+- Protocol Buffers for efficient serialization
+- Language-agnostic client generation
+- Reuses existing business logic via adapter pattern
+- Secure communication with TLS support
+
+### Available gRPC Methods
+
+| Method         | Description                | Input                 | Output                 |
+|----------------|----------------------------|-----------------------|------------------------|
+| CreateUser     | Create a new user          | CreateUserRequest     | CreateUserResponse     |
+| GetUserByID    | Retrieve user by ID        | GetUserByIDRequest    | GetUserByIDResponse    |
+| GetUserByEmail | Retrieve user by email     | GetUserByEmailRequest | GetUserByEmailResponse |
+| GetUsers       | List users with pagination | GetUsersRequest       | GetUsersResponse       |
+| UpdateUser     | Update user information    | UpdateUserRequest     | UpdateUserResponse     |
+
+### Using the gRPC Service
+
+1. **Connection Details**:
+    - gRPC server runs on port 9080 by default
+    - Configurable via the `GRPC_PORT` environment variable
+
+2. **Client Generation**:
+    - Protocol definitions are available in the `github.com/Kiraberos/grpc/user-grpc-lib` package
+    - Generate clients in your preferred language using the protocol definitions
+
+3. **Configuration**:
+    - You can configure it using Postman or any gRPC client library
+    - The gRPC server can be run with or without TLS
+
+4. **Example Client (Go)**:
+
+```go
+import (
+"context"
+"log"
+
+pb "github.com/Kiraberos/grpc/user-grpc-lib/proto/user/v1"
+"google.golang.org/grpc"
+)
+
+func main() {
+conn, err := grpc.Dial("localhost:9080", grpc.WithInsecure())
+if err != nil {
+log.Fatalf("Failed to connect: %v", err)
+}
+defer conn.Close()
+
+client := pb.NewUserServiceClient(conn)
+
+// Example: Get user by ID
+resp, err := client.GetUserByID(context.Background(), &pb.GetUserByIDRequest{Id: "user_id_here"})
+if err != nil {
+log.Fatalf("Could not get user: %v", err)
+}
+
+log.Printf("User: %s %s", resp.User.FirstName, resp.User.LastName)
+}
+
+```
+
+### Protocol Buffers
+
+The service uses Protocol Buffers for message serialization. The message definitions are maintained in the
+`github.com/Kiraberos/grpc/user-grpc-lib` package, which contains:
+
+- Protocol definitions (`.proto` files)
+- Generated client and server code
+- Helper utilities for gRPC communication
+
+### Environment Variables
+
+| Variable      | Description                  | Default |
+|---------------|------------------------------|---------|
+| GRPC_PORT     | gRPC server port             | 9080    |
+| GRPC_TLS_CERT | Path to TLS certificate file | ""      |
+| GRPC_TLS_KEY  | Path to TLS key file         | ""      |
 
 ## Environment Variables
 

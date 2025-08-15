@@ -20,6 +20,7 @@ type Config struct {
 
 type ServerConfig struct {
 	Port         string        `env:"SERVER_PORT" default:"8080"`
+	GRPCPort     string        `env:"GRPC_PORT" default:"9080"`
 	ReadTimeout  time.Duration `env:"SERVER_READ_TIMEOUT" default:"10s"`
 	WriteTimeout time.Duration `env:"SERVER_WRITE_TIMEOUT" default:"10s"`
 }

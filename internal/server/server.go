@@ -45,9 +45,6 @@ func New(deps *Dependencies, cfg config.ServerConfig, logger *slog.Logger) *Serv
 	// Enable gRPC reflection for debugging
 	reflection.Register(grpcServer)
 
-	// Calculate gRPC port (HTTP port + 1000)
-	grpcPort := fmt.Sprintf("%d", parsePort(cfg.Port)+1000)
-
 	return &Server{
 		httpServer: &http.Server{
 			Addr:         ":" + cfg.Port,
@@ -56,7 +53,7 @@ func New(deps *Dependencies, cfg config.ServerConfig, logger *slog.Logger) *Serv
 			WriteTimeout: cfg.WriteTimeout,
 		},
 		grpcServer: grpcServer,
-		grpcPort:   grpcPort,
+		grpcPort:   cfg.GRPCPort,
 		logger:     logger,
 	}
 }
@@ -159,18 +156,4 @@ func (s *Server) Shutdown(ctx context.Context) error {
 
 func (s *Server) GetGRPCPort() string {
 	return s.grpcPort
-}
-
-// parsePort extracts port number from string
-func parsePort(portStr string) int {
-	switch portStr {
-	case "8080":
-		return 8080
-	case "8000":
-		return 8000
-	case "3000":
-		return 3000
-	default:
-		return 8080
-	}
 }

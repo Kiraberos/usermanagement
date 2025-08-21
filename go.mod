@@ -3,7 +3,7 @@ module task-4.1-user-management
 go 1.24.1
 
 require (
-	github.com/Kiraberos/grpc/user-grpc-lib v0.0.0-20250813095120-cbc78b0e243e
+	github.com/Kiraberos/grpc/user-grpc-lib v0.0.0-20250821102406-1df3b1616517
 	github.com/caarlos0/env/v11 v11.3.1
 	github.com/go-playground/validator/v10 v10.27.0
 	github.com/golang-jwt/jwt/v5 v5.3.0

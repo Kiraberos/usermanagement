@@ -1,4 +1,4 @@
-# github.com/Kiraberos/grpc/user-grpc-lib v0.0.0-20250813095120-cbc78b0e243e
+# github.com/Kiraberos/grpc/user-grpc-lib v0.0.0-20250821102406-1df3b1616517
 ## explicit; go 1.24.1
 github.com/Kiraberos/grpc/user-grpc-lib/proto/user/v1
 # github.com/KyleBanks/depth v1.2.1

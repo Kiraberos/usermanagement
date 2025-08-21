@@ -107,12 +107,12 @@ func (r *MongoVoteRepository) DeleteVote(ctx context.Context, userID, targetID p
 func (r *MongoVoteRepository) GetRating(ctx context.Context, targetID primitive.ObjectID) (int, error) {
 	pipeline := mongo.Pipeline{
 		{
-			{"$match", bson.D{{"target_id", targetID}}},
+			{Key: "$match", Value: bson.D{{Key: "target_id", Value: targetID}}},
 		},
 		{
-			{"$group", bson.D{
-				{"_id", nil},
-				{"total", bson.D{{"$sum", "$value"}}},
+			{Key: "$group", Value: bson.D{
+				{Key: "_id", Value: nil},
+				{Key: "total", Value: bson.D{{Key: "$sum", Value: "$value"}}},
 			}},
 		},
 	}

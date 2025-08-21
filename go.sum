@@ -1,5 +1,7 @@
 github.com/Kiraberos/grpc/user-grpc-lib v0.0.0-20250813095120-cbc78b0e243e h1:LxZRpRC50sLd5KwiWeoY1Xox9BhxLawhUmGr/ffchuY=
 github.com/Kiraberos/grpc/user-grpc-lib v0.0.0-20250813095120-cbc78b0e243e/go.mod h1:U5g6+EtPZqnVeo4k4qppptOMZPMEg8Iw/VWSgKvrLZM=
+github.com/Kiraberos/grpc/user-grpc-lib v0.0.0-20250821102406-1df3b1616517 h1:EuvMAsuSa+4yXC4N5+UgoreiTizajpYzeNSq3cij1/k=
+github.com/Kiraberos/grpc/user-grpc-lib v0.0.0-20250821102406-1df3b1616517/go.mod h1:U5g6+EtPZqnVeo4k4qppptOMZPMEg8Iw/VWSgKvrLZM=
 github.com/KyleBanks/depth v1.2.1 h1:5h8fQADFrWtarTdtDudMmGsC7GPbOAu6RVB3ffsVFHc=
 github.com/KyleBanks/depth v1.2.1/go.mod h1:jzSb9d0L43HxTQfT+oSA1EEp2q+ne2uh6XgeJcm8brE=
 github.com/bsm/ginkgo/v2 v2.12.0 h1:Ny8MWAHyOepLGlLKYmXG4IEkioBysk6GpaRTLC8zwWs=
